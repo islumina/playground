@@ -78,6 +78,19 @@ async function padGame(page: Page, game: Game, query = '') {
   },{buttons,axes})
 }
 
+test('platformer records a slide from right to left without lifting', async ({page}) => {
+  await open(page,'platformer','?tape=1')
+  await page.keyboard.press('Enter')
+  const session = await page.context().newCDPSession(page)
+  for (const [type,name] of [['touchStart','right'],['touchMove','left']] as const) {
+    const box = (await page.getByRole('button',{name,exact:true}).boundingBox())!
+    await session.send('Input.dispatchTouchEvent',{type,touchPoints:[{x:box.x+box.width/2,y:box.y+box.height/2}]})
+    await expect.poll(() => page.evaluate(() => window.__lab!.tape!.at(-1))).toBe(name)
+  }
+  await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+  await session.detach()
+})
+
 test('platformer live pad tape includes jump, motion and pause and replays in Node', async ({page}) => {
   const pad = await padGame(page,'platformer','?tape=1')
   await pad([0])
@@ -160,6 +173,17 @@ test('sokoban pad moves, undoes, redoes and restarts', async ({page}) => {
     await pad([button])
     expect(await page.evaluate(() => window.__lab!.state())).toMatchObject({phase:'playing',moves})
   }
+})
+
+test('sokoban undoes several moves with one held pad button', async ({page}) => {
+  const pad = await padGame(page,'sokoban')
+  await pad([9])
+  for (const button of [14,15,14,15]) await pad([button])
+  const state = () => page.evaluate(() => window.__lab!.state())
+  expect(await state()).toMatchObject({moves:4})
+  await pad([2])
+  await expect.poll(state).toMatchObject({moves:0})
+  await pad([])
 })
 
 test('permissions policy denial leaves keyboard controls usable', async ({page}) => {

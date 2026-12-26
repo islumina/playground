@@ -19,6 +19,20 @@ it('keys move one tile on the matching stick diagonal',()=>{
   expect(stick(3,2)).toBeUndefined()
 })
 
+it('keeps the stick direction until it crosses an axis by six units',()=>{
+  expect(stick(-1,-20)).toBe('left')
+  expect(stick(20,1)).toBe('right')
+  for(let i=0;i<60;i++) expect(stick(i%2?2:-2,-20,'up')).toBe('up')
+  expect(stick(-5,-20,'up')).toBe('up')
+  expect(stick(-6,-20,'up')).toBe('left')
+  expect(stick(-20,5,'left')).toBe('left')
+  expect(stick(-20,6,'left')).toBe('down')
+  expect(stick(6,20,'down')).toBe('right')
+  expect(stick(20,-6,'right')).toBe('up')
+  expect(stick(-20,20,'up')).toBe('down')
+  expect(stick(3,2,'right')).toBeUndefined()
+})
+
 it('orders overlapping columns like a brute-force camera ray, including stair travel',()=>{
   const rng=createRng(902)
   let overlaps=0

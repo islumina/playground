@@ -7,11 +7,11 @@ export const bindings = {
   keys: { ArrowUp:'up', ArrowDown:'down', ArrowLeft:'left', ArrowRight:'right',
     KeyW:'up', KeyA:'left', KeyS:'down', KeyD:'right', ShiftLeft:'slow', ShiftRight:'slow',
     Enter:'next', NumpadEnter:'next', KeyR:'retry', Space:'throw' },
-  pad: { up:'up', down:'down', left:'left', right:'right', 'ls-up':'up', 'ls-down':'down',
-    'ls-left':'left', 'ls-right':'right', south:'main', start:'start', lb:'slow', select:'retry' },
+  pad: { up:'up', down:'down', left:'left', right:'right',
+    south:'main', start:'start', lb:'slow', select:'retry' },
 } as const
 
-export const pick = (x: number, y: number) => stick(x*48, y*48)
+export const pick = (x: number, y: number, current?: string) => stick(x*48, y*48, current)
 export function direction(action: string) {
   return dirs.find(d => d === action)
 }

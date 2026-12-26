@@ -38,15 +38,22 @@ strings. List only mapped actions in `repeat`. Use `change(action, down)` for
 immediate commands and releases, including rhythm hits. For continuous input
 read `sample()` at the next tick that can accept a move. It returns JSON arrays
 of held actions in press order and distinct actions pressed since the last
-sample, including short taps. Repeats call `change` only.
+sample, including short taps. Repeats call `change` only. The operating system
+handles key repeat. The last repeatable pad control pressed repeats after
+400 ms and then every 100 ms, at most once per poll. Touch never repeats.
 
 Letter labels refer to physical positions. On a German keyboard, `KeyZ` is
-the key marked Y. Only pads with the standard mapping are supported. A pad
-press shorter than one polling interval can be lost between polls.
+the key marked Y. Only pads with the standard mapping are supported. The
+D-pad and left stick share `left`, `right`, `up` and `down` but hold them
+independently. A short press can be lost between polls.
 
-Attach `{@attach input.touch(action)}` to a control, or pass a picker accepting
-coordinates from -1 to 1 and `{ follow: true }` for dragging. Use `reset()` to
-discard held and pending input on a phase change. Call `dispose()` on unmount.
+Attach `{@attach input.touch(action)}` to a control. Add `{ follow: true }` to
+slide between buttons that opt in. Gaps keep the last action. A picker
+receives coordinates from -1 to 1 and the pointer's current action, initially
+`undefined`. With `follow` it runs again on each move.
+
+Use `reset()` to discard held and pending input on a phase change. Release
+held pad controls before pressing them again. Call `dispose()` on unmount.
 The runtime has no imports outside this folder.
 
 Pass an optional `tape` array to `createRunner` to append each simulation input,

@@ -3,6 +3,7 @@ export function machine<A extends string>(change?: (action: A, down: boolean) =>
   const sources = new Map<string, A>()
   const held = new Set<A>(), pressed = new Set<A>()
   let generation = 0
+  let repeatingPad: string | undefined, due = 0
   function set(id: string, action?: A, repeating?: boolean) {
     const old = sources.get(id)
     if (repeating) {
@@ -14,6 +15,7 @@ export function machine<A extends string>(change?: (action: A, down: boolean) =>
     const start = generation
     if (old !== undefined) {
       sources.delete(id)
+      if (id === repeatingPad) repeatingPad = undefined
       if (![...sources.values()].includes(old)) {
         held.delete(old)
         change?.(old, false)
@@ -22,6 +24,10 @@ export function machine<A extends string>(change?: (action: A, down: boolean) =>
     }
     if (action !== undefined) {
       sources.set(id, action)
+      if (id.startsWith('pad') && repeat.includes(action)) {
+        repeatingPad = id
+        due = performance.now() + 400
+      }
       if (held.has(action)) return
       held.add(action)
       // Event-driven games may never sample. Keep only the latest press per action.
@@ -34,7 +40,14 @@ export function machine<A extends string>(change?: (action: A, down: boolean) =>
     for (const id of sources.keys()) if (id.startsWith(prefix)) set(id)
   }
   return {
-    set, release, has: (id: string) => sources.has(id),
+    set, release, current: (id: string) => sources.get(id),
+    repeatPad() {
+      if (repeatingPad === undefined) return
+      const now = performance.now()
+      if (now < due) return
+      due = now + 100
+      set(repeatingPad, sources.get(repeatingPad), true)
+    },
     reset() { generation++; release(); pressed.clear() },
     sample(): Frame<A> {
       const frame = { held: [...held], pressed: [...pressed] }
@@ -45,9 +58,8 @@ export function machine<A extends string>(change?: (action: A, down: boolean) =>
 }
 
 const buttons = ['south','east','west','north','lb','rb','lt','rt','select','start','l3','r3','up','down','left','right'] as const
-const stick = ['ls-left','ls-right','ls-up','ls-down'] as const
-type Control = typeof buttons[number] | typeof stick[number]
-export type Pad<A> = Partial<Record<Control, A>>
+const stick = ['left','right','up','down'] as const
+export type Pad<A> = Partial<Record<typeof buttons[number], A>>
 type Device = { mapping: string, connected?: boolean, buttons: readonly { pressed: boolean }[], axes: readonly number[] }
 
 export function decoder<A extends string>(pad: Pad<A>, set: (id: string, action?: A) => void) {
@@ -62,7 +74,7 @@ export function decoder<A extends string>(pad: Pad<A>, set: (id: string, action?
         if (action !== undefined && device.buttons[i]?.pressed) next.set(prefix + name, action)
       })
       stick.forEach((name, i) => {
-        const action = pad[name], id = prefix + name
+        const action = pad[name], id = prefix + 'stick/' + name
         const value = (device.axes[i >> 1] ?? 0) * (i % 2 ? 1 : -1)
         if (action !== undefined && (value > .5 || previous.has(id) && value >= .35)) next.set(id, action)
       })

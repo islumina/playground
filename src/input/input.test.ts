@@ -65,7 +65,7 @@ test('all standard buttons in index order, ignoring missing and non-standard dev
 
 test('stick hysteresis is independent per axis and includes both boundaries', () => {
   const s = machine<string>()
-  const poll = decoder({'ls-right':'r','ls-left':'l','ls-up':'u','ls-down':'d'}, s.set)
+  const poll = decoder({'right':'r','left':'l','up':'u','down':'d'}, s.set)
   const at = (...axes: number[]) => { poll([device(axes)]); return s.sample().held }
   expect(at(.5,-.5)).toEqual([])
   expect(at(.51,-.8)).toEqual(['r','u'])
@@ -74,6 +74,22 @@ test('stick hysteresis is independent per axis and includes both boundaries', ()
   expect(at(.4,-.34)).toEqual([])
   expect(at(-1,1)).toEqual(['l','d'])
   expect(at()).toEqual([])
+})
+
+test('the D-pad and stick hold the same direction independently', () => {
+  const change = vi.fn(), s = machine(change)
+  const poll = decoder({right:'go'}, s.set)
+  poll([device([1])])
+  poll([device([1],15)])
+  poll([device([0],15)])
+  poll([device([1],15)])
+  poll([device([.4])])
+  expect(s.sample()).toEqual({held:['go'],pressed:['go']})
+  poll([device([.34])])
+  expect(change.mock.calls).toEqual([['go',true],['go',false]])
+  poll([device([.4],15)])
+  poll([device([.4])])
+  expect(s.sample().held).toEqual([])
 })
 
 test('two pads and two controls share an action until the last unplug', () => {
@@ -90,6 +106,8 @@ test('two pads and two controls share an action until the last unplug', () => {
 afterEach(() => vi.unstubAllGlobals())
 
 function browser() {
+  let now = 0
+  vi.stubGlobal('performance',{now:() => now})
   const frames = new Map<number, FrameRequestCallback>()
   let id = 0
   const pads = vi.fn((): (ReturnType<typeof device> | null)[] => [device()])
@@ -99,8 +117,9 @@ function browser() {
   vi.stubGlobal('HTMLElement', class {})
   vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => { frames.set(++id,fn); return id })
   vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id))
-  const tick = () => {
-    for (const [id,fn] of [...frames]) { frames.delete(id); fn(0) }
+  const tick = (time = now) => {
+    now = time
+    for (const [id,fn] of [...frames]) { frames.delete(id); fn(now) }
   }
   return { pads, frames, tick }
 }
@@ -108,7 +127,7 @@ function browser() {
 test('existing pad, sample and frame polling, reset, hidden, disconnect and disposal', () => {
   const { pads, frames, tick } = browser()
   const change = vi.fn()
-  const input = createInput({keys:{KeyA:'left'},pad:{south:'jump','ls-left':'left'},change})
+  const input = createInput({keys:{KeyA:'left'},pad:{south:'jump','left':'left'},change})
   expectTypeOf(input.sample()).toEqualTypeOf<Frame<'left'|'jump'>>()
   expect(frames.size).toBe(1)
   pads.mockReturnValue([device([-1],0)])
@@ -196,9 +215,9 @@ test('touch follows captured pointers, clamps coordinates and restores handlers 
   expect(pick).not.toHaveBeenCalled()
   send('pointerdown',1,10)
   expect(node.setPointerCapture).toHaveBeenCalledWith(1)
-  expect(pick).toHaveBeenCalledWith(-1,-.5)
+  expect(pick).toHaveBeenCalledWith(-1,-.5,undefined)
   send('pointermove',1,210)
-  expect(pick).toHaveBeenCalledWith(1,-.5)
+  expect(pick).toHaveBeenCalledWith(1,-.5,'left')
   expect(input.sample()).toEqual({held:['right'],pressed:['left','right']})
   send('pointermove',1)
   expect(input.sample().held).toEqual([])
@@ -230,19 +249,120 @@ function key(code: string, props: object = {}, type = 'keydown') {
   window.dispatchEvent(event)
   return event.defaultPrevented
 }
-function pointTarget() {
+function pointTarget(left = 0) {
   const node = Object.assign(new EventTarget(), {
     style:{touchAction:''}, setPointerCapture() {},
-    getBoundingClientRect:() => ({left:0,top:0,width:2,height:2}),
+    getBoundingClientRect:() => ({left,top:0,width:2,height:2}),
   })
   return {
     element:node as unknown as HTMLElement,
+    moveTo(x: number) { left = x },
     send(type: string, pointerId: number, clientX = 0) {
       const target = type === 'pointerdown' || type === 'pointermove' ? node : window
       target.dispatchEvent(Object.assign(new Event(type), {button:0,pointerId,clientX,clientY:0}))
     },
   }
 }
+test('a captured pointer slides only between attached following buttons', () => {
+  browser()
+  const input = createInput({keys:{KeyA:'left',KeyD:'right',Space:'jump'},pad:{}})
+  const left = pointTarget(), right = pointTarget(4), jump = pointTarget(8)
+  const remove = input.touch('left',{follow:true})(left.element)
+  input.touch('right',{follow:true})(right.element)
+  input.touch('jump')(jump.element)
+  right.send('pointerdown',1,5)
+  expect(input.sample().held).toEqual(['right'])
+  right.send('pointermove',1,1)
+  expect(input.sample()).toEqual({held:['left'],pressed:['left']})
+  right.send('pointermove',1,3)
+  right.send('pointermove',1,9)
+  expect(input.sample()).toEqual({held:['left'],pressed:[]})
+  right.send('pointermove',1,5)
+  left.moveTo(12)
+  right.send('pointermove',1,1)
+  expect(input.sample().held).toEqual(['right'])
+  right.send('pointermove',1,13)
+  expect(input.sample().held).toEqual(['left'])
+  right.send('pointermove',1,5)
+  remove?.()
+  right.send('pointermove',1,13)
+  expect(input.sample().held).toEqual(['right'])
+  right.send('pointerup',1)
+  jump.send('pointerdown',2,9)
+  jump.send('pointermove',2,5)
+  expect(input.sample().held).toEqual(['jump'])
+  input.dispose()
+})
+
+test('only the latest repeatable pad control repeats, once per poll at most', () => {
+  const { pads, tick } = browser()
+  const change = vi.fn()
+  const input = createInput({keys:{},pad:{west:'undo',north:'redo',south:'next'},repeat:['undo','redo'],change})
+  function at(time: number, ...buttons: number[]) {
+    pads.mockReturnValue([device([],...buttons)])
+    tick(time)
+  }
+  at(0,2)
+  expect(input.sample().pressed).toEqual(['undo'])
+  at(399,2)
+  expect(change).toHaveBeenCalledTimes(1)
+  at(400,2)
+  at(499,2)
+  expect(change).toHaveBeenCalledTimes(2)
+  at(500,2)
+  at(1500,2)
+  at(1501,2)
+  expect(change.mock.calls).toEqual(Array(4).fill(['undo',true]))
+  expect(input.sample()).toEqual({held:['undo'],pressed:[]})
+  at(1550,2,3)
+  at(1949,2,3,0)
+  at(1950,2,3,0)
+  at(2050,2,0)
+  at(3000,2,0)
+  expect(change.mock.calls.slice(4)).toEqual([['redo',true],['next',true],['redo',true],['redo',false]])
+  at(3100,2,3)
+  at(3499,2,3)
+  expect(change.mock.calls.slice(8)).toEqual([['redo',true],['next',false]])
+  at(3500,2,3)
+  expect(change.mock.calls.at(-1)).toEqual(['redo',true])
+  input.dispose()
+})
+
+for (const stop of ['reset','blur','disconnect','dispose'] as const) test(`pad repeat stops on ${stop}`, () => {
+  const { pads, tick } = browser()
+  const change = vi.fn()
+  const input = createInput({keys:{},pad:{left:'left'},repeat:['left'],change})
+  pads.mockReturnValue([device([-1])])
+  tick()
+  expect(input.sample()).toEqual({held:['left'],pressed:['left']})
+  tick(400)
+  if (stop === 'disconnect') {
+    pads.mockReturnValue([null])
+    window.dispatchEvent(Object.assign(new Event('gamepaddisconnected'),{gamepad:{index:0}}))
+  } else if (stop === 'blur') {
+    window.dispatchEvent(new Event('blur'))
+    window.dispatchEvent(new Event('focus'))
+  } else input[stop]()
+  tick(1000)
+  tick(2000)
+  expect(input.sample()).toEqual(empty)
+  expect(change.mock.calls).toEqual([['left',true],['left',true],['left',false]])
+  input.dispose()
+})
+
+test('touch never repeats and keyboard repeat comes from keydown', () => {
+  const { tick } = browser()
+  const change = vi.fn(), target = pointTarget()
+  const input = createInput({keys:{KeyA:'a',KeyB:'b'},pad:{},repeat:['a','b'],change})
+  input.touch('b')(target.element)
+  target.send('pointerdown',1)
+  key('KeyA')
+  tick(1000)
+  key('KeyA',{repeat:true})
+  expect(change.mock.calls).toEqual([['b',true],['a',true],['a',true]])
+  input.dispose()
+})
+
 function setup() {
   const { pads, tick } = browser()
   const edges: string[] = []
@@ -301,7 +421,7 @@ for (const stop of ['reset','dispose'] as const) {
 test('F6 replacement at the same index starts with fresh buttons and stick', () => {
   const { pads } = browser()
   const change = vi.fn()
-  const input = createInput({keys:{},pad:{south:'go',east:'stay','ls-right':'right'},change})
+  const input = createInput({keys:{},pad:{south:'go',east:'stay','right':'right'},change})
   pads.mockReturnValue([device([],1),device([1],0)])
   input.sample()
   change.mockClear()

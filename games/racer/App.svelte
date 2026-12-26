@@ -180,7 +180,7 @@
     <nav inert={paused}>
       {#each controls as c,i (c.bit)}
         <button aria-label={labels[i]} class={{down:keys & c.bit}}
-          {@attach input.touch(c.action)}>{c.symbol} {labels[i]}</button>
+          {@attach input.touch(c.action, { follow:c.action === 'left' || c.action === 'right' })}>{c.symbol} {labels[i]}</button>
       {/each}
     </nav>
     <footer>{t('Hold ↑ to accelerate · ↓ brake · ← → steer · Enter to start','按住 ↑ 加速 · ↓ 煞車 · ← → 轉向 · Enter 開始')}</footer>

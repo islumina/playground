@@ -6,9 +6,11 @@ export function project(p:Point,z=height(p.y)) {
 export function depth(p:Point,z=height(p.y)) {
   return p.x+p.y+z*.25
 }
-export function stick(x:number,y:number) {
+export function stick(x:number,y:number,current?:string) {
   if (Math.hypot(x,y)<9) return
-  return dirs[y<0?(x<0?3:0):(x<0?2:1)]
+  const west=current && Math.abs(x)<6 ? current==='left'||current==='down' : x<0
+  const north=current && Math.abs(y)<6 ? current==='left'||current==='up' : y<0
+  return dirs[north?(west?3:0):(west?2:1)]
 }
 
 export function scenery(map:Level) {

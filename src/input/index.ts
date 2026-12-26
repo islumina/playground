@@ -16,6 +16,7 @@ export function createInput<const A extends string>({ keys, pad, repeat, change 
   const { signal } = lifetime
   const attachments = new Set<() => void>()
   const pointers = new Map<number, HTMLElement>()
+  const slides = new Map<HTMLElement, A>()
   let blurred = false, decoding = false
   let frame: number | undefined
 
@@ -33,7 +34,7 @@ export function createInput<const A extends string>({ keys, pad, repeat, change 
     const action = Object.hasOwn(keys, e.code) ? keys[e.code] : undefined
     if (action === undefined) return
     if (up) {
-      if (state.has(id)) e.preventDefault()
+      if (state.current(id) !== undefined) e.preventDefault()
       state.set(id)
       return
     }
@@ -59,7 +60,11 @@ export function createInput<const A extends string>({ keys, pad, repeat, change 
       cancelAnimationFrame(frame)
       frame = undefined
     }
-    if (!initial) batch(() => decode(pads, reset || blurred || document.hidden))
+    if (!initial) batch(() => {
+      const paused = reset || blurred || document.hidden
+      decode(pads, paused)
+      if (!paused) state.repeatPad()
+    })
   }
   // A callback may sample. Polling again would replace the batch it is part of.
   function batch(run: () => void) {
@@ -95,12 +100,13 @@ export function createInput<const A extends string>({ keys, pad, repeat, change 
   for (const name of ['pointerup','pointercancel','lostpointercapture'] as const)
     window.addEventListener(name, e => end(e.pointerId), { signal, capture:true })
 
-  function touch(pick: A | ((x: number, y: number) => A | undefined), { follow = false } = {}) {
+  function touch(pick: A | ((x: number, y: number, current: A | undefined) => A | undefined), { follow = false } = {}) {
     return (node: HTMLElement) => {
       if (signal.aborted) return
       const local = new AbortController(), options = { signal: local.signal }
       const original = node.style.touchAction
       node.style.touchAction = 'none'
+      if (follow && typeof pick === 'string') slides.set(node, pick)
       function point(e: PointerEvent) {
         const id = e.pointerId
         if (e.type === 'pointerdown') {
@@ -108,16 +114,27 @@ export function createInput<const A extends string>({ keys, pad, repeat, change 
           node.setPointerCapture(id)
           pointers.set(id, node)
         } else if (pointers.get(id) !== node) return
+        const source = 'pointer/' + id
+        if (typeof pick === 'string') {
+          if (e.type === 'pointerdown') return state.set(source, pick)
+          for (const [target, action] of slides) {
+            const { left, top, width, height } = target.getBoundingClientRect()
+            if (e.clientX >= left && e.clientX < left+width && e.clientY >= top && e.clientY < top+height)
+              return state.set(source, action)
+          }
+          return
+        }
         const r = node.getBoundingClientRect()
         const norm = (v: number) => Math.max(-1, Math.min(1, 2*v-1))
-        state.set('pointer/' + id, typeof pick === 'string' ? pick :
-          pick(norm((e.clientX-r.left)/r.width), norm((e.clientY-r.top)/r.height)))
+        const current = e.type === 'pointerdown' ? undefined : state.current(source)
+        state.set(source, pick(norm((e.clientX-r.left)/r.width), norm((e.clientY-r.top)/r.height), current))
       }
       node.addEventListener('pointerdown', point, options)
       if (follow) node.addEventListener('pointermove', point, options)
       node.addEventListener('contextmenu', e => e.preventDefault(), options)
       function cleanup() {
         if (!attachments.delete(cleanup)) return
+        slides.delete(node)
         local.abort()
         for (const [id, owner] of pointers) if (owner === node) end(id)
         node.style.touchAction = original

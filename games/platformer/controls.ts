@@ -4,7 +4,7 @@ import type { Input } from './sim'
 export const bindings = {
   keys: { ArrowRight:'right', KeyD:'right', ArrowLeft:'left', KeyA:'left', Space:'jump',
     ArrowUp:'jump', KeyW:'jump', Enter:'next', NumpadEnter:'next', KeyP:'pause', Escape:'pause' },
-  pad: { left:'left', 'ls-left':'left', right:'right', 'ls-right':'right', south:'main', start:'start' },
+  pad: { left:'left', right:'right', south:'main', start:'start' },
 } as const
 
 export function movement({ held, pressed }: Frame<string>): Input {
