@@ -27,6 +27,9 @@ for (const [home, lang] of [['/', 'zh-Hant-TW'], ['/en/', 'en']] as const) {
       await page.goto(home)
       await expect(page.locator('html')).toHaveAttribute('lang', lang)
       await expect(page.locator('.tiles a')).toHaveCount(games.length)
+      const mainSite = page.locator('header a').first()
+      await expect(mainSite).toBeInViewport({ ratio: 1 })
+      await expect(mainSite).toHaveAttribute('href', `https://islumina.org${home}`)
       expect(await page.evaluate(async () => {
         for (const image of document.images) { image.loading = 'eager'; await image.decode() }
         return document.documentElement.scrollWidth <= innerWidth

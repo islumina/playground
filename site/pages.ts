@@ -21,8 +21,8 @@ function page(lang: 'zh' | 'en', title: string, style: string, body: string, hea
 </head>
 <body>
 <header>
+<a class="main-site" href="https://islumina.org${home}">← ${en ? 'Main site' : '官網'}</a>
 <a class="home" href="${home}"><img src="/favicon.svg" alt="" width="28" height="28">Playground</a>
-<a href="https://islumina.org${home}">${en ? 'Packages' : '套件'}</a>
 <a href="${en ? '/' : '/en/'}" lang="${en ? 'zh-TW' : 'en'}">${en ? '繁體中文' : 'English'}</a>
 </header>
 <main>
@@ -40,7 +40,8 @@ export function list(lang: 'zh' | 'en', style: string, posters: Readonly<Record<
 ${games.map((game, i) => `<a href="${address(game, lang)}"><span><img src="${posters[game.id]}" alt="" width="1280" height="720"${i > 3 ? ' loading="lazy"' : ''}></span>${game.title[lang]}</a>`).join('\n')}
 </div>
 <p class="install">${en ? '⋯ → Share → Add to Home Screen to play without the address bar.' : '⋯ → 分享 → 加入主畫面，玩的時候就沒有網址列。'}</p>
-<a class="submit" href="https://github.com/islumina/.github/issues/new?template=showcase.yml">${en ? 'Submit a project' : '提交作品'}</a>`, `
+<a class="submit" href="https://github.com/islumina/.github/issues/new?template=showcase.yml">${en ? 'Submit a project' : '提交作品'}</a>
+<a class="submit" href="https://islumina.org${en ? '/en/' : '/'}">${en ? 'Islumina main site' : 'Islumina 官網'}</a>`, `
 <link rel="canonical" href="${site}${en ? '/en/' : '/'}">
 <link rel="alternate" hreflang="zh-TW" href="${site}/">
 <link rel="alternate" hreflang="en" href="${site}/en/">`)
