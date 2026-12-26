@@ -43,8 +43,9 @@
   let sound:ReturnType<typeof createSound> | undefined
   function toggle() { muted=!muted; sound?.setMuted(muted) }
   function initialise(canvas:HTMLCanvasElement) {
-    const sim=createSim(), mobile=innerWidth<=700
-    const stage=createStage(canvas,{width:mobile?456:1100,height:mobile?620:636,background:0x10182c})
+    const sim=createSim(), narrow=matchMedia('(max-width:700px)')
+    const size=()=>narrow.matches?{width:456,height:620}:{width:1100,height:636}
+    const stage=createStage(canvas,{...size(),background:0x10182c})
     const audio=createSound({storageKey:'heist.sound',clips:{
       start:[{frequency:345,glide:610,duration:.3,release:.24}],
       alert:[{frequency:230,glide:710,duration:.2,harmonics:[1,.4,.2]}],
@@ -119,10 +120,14 @@
       if (!testMode) runner.start()
     }
     document.addEventListener('visibilitychange', interrupted)
+    // A turned phone crosses this width, and the camera takes the other shape.
+    const turned=()=>{ view?.resize(size()); view?.show(sim.state(),1) }
+    narrow.addEventListener('change',turned)
     void Promise.all([stage.app,audio.load()]).then(([app,report])=>{
       if(disposed) return
       if(report.failed.length) warning=t('Sound unavailable','聲音無法使用')
       view=createView(app,sim.world)
+      view.resize(size())
       runner.step([])
       running = audioRunning()
       hadAudio ||= running
@@ -132,6 +137,7 @@
     }).catch(err=>{if(!disposed){warning=t('Could not start','無法開始遊戲'); console.error(err)}})
     return ()=>{
       document.removeEventListener('visibilitychange', interrupted)
+      narrow.removeEventListener('change',turned)
       Howler.ctx?.removeEventListener('statechange', interrupted)
       disposed=true
       delete window.__lab

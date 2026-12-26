@@ -53,6 +53,33 @@ for (const [home, lang] of [['/', 'zh-Hant-TW'], ['/en/', 'en']] as const) {
   }
 }
 
+/** Where the picture and the controls are, in whole pixels, and how many pixels the picture has. */
+const layout = (page: Page) => page.evaluate(() => [...document.querySelectorAll('canvas,button,a')].flatMap(element => {
+  const { x, y, width, height } = element.getBoundingClientRect()
+  const pixels = element instanceof HTMLCanvasElement ? ` of ${element.width}x${element.height}` : ''
+  return width ? [`${element.tagName} ${[x, y, width, height].map(Math.round).join(' ')}${pixels}`] : []
+}))
+
+for (const game of games) {
+  test(`${game.id} fits after the phone turns`, async ({ page }) => {
+    const upright = { width: 390, height: 844 }, sideways = { width: 844, height: 390 }
+    const open = async (size: typeof upright) => {
+      await page.setViewportSize(size)
+      await page.goto(address(game, 'zh'))
+      await expect.poll(() => state(page), { timeout: 30_000 }).not.toMatch(/^loading/)
+    }
+    // A turned phone must show what a phone that was held that way from the start shows.
+    for (const [from, to] of [[upright, sideways], [sideways, upright]] as const) {
+      await open(to)
+      await expect.poll(async () => { const before = await layout(page); await page.waitForTimeout(300); return before.join() === (await layout(page)).join() }).toBe(true)
+      const expected = await layout(page)
+      await open(from)
+      await page.setViewportSize(to)
+      await expect.poll(() => layout(page)).toEqual(expected)
+    }
+  })
+}
+
 test('manifests, icons and the sitemap load', async ({ request }) => {
   for (const base of ['/', '/en/']) {
     const response = await request.get(base + 'manifest.webmanifest')

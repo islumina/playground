@@ -12,10 +12,13 @@ const looseMail=defineQuery([loose])
 export function createView(app:Application, world:World) {
   const art=atlas()
   const water=app.stage.addChild(new Graphics())
-  for(let i=1;i<210;i++) {
-    const x=i*313%app.screen.width, y=i*i*17%app.screen.height
-    water.roundRect(x,y,8+i%26,2,1).fill({color:0x5187af,alpha:.07+(i%7)*.015})
-    if(i%9===0) water.roundRect(x+6,y+6,7,2,1).fill({color:0x70bed4,alpha:.22})
+  function ripple() {
+    water.clear()
+    for(let i=1;i<210;i++) {
+      const x=i*313%app.screen.width, y=i*i*17%app.screen.height
+      water.roundRect(x,y,8+i%26,2,1).fill({color:0x5187af,alpha:.07+(i%7)*.015})
+      if(i%9===0) water.roundRect(x+6,y+6,7,2,1).fill({color:0x70bed4,alpha:.22})
+    }
   }
   const scene=app.stage.addChild(new Container())
   const floor=scene.addChild(new Container()), shade=scene.addChild(new Container())
@@ -128,7 +131,10 @@ export function createView(app:Application, world:World) {
     }
     app.render()
   }
-  return {show,dispose(){
+  return {show,resize(screen:{width:number,height:number}){
+    app.renderer.resize(screen.width,screen.height)
+    ripple()
+  },dispose(){
     offAdd(); offRemove()
     for(const a of actors) a.anim.dispose()
     water.destroy()

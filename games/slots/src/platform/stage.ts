@@ -7,7 +7,7 @@ export function createStage(canvas: HTMLCanvasElement, background: number) {
   let ready = false
   const destroy = () => instance.destroy(false, { children: true })
   const app = instance.init({
-    canvas, background, preference: ['webgl'], antialias: true, autoStart: false, autoDensity: true,
+    canvas, background, preference: ['webgl'], antialias: true, autoStart: false,
     resolution: Math.min(devicePixelRatio, 2), width: canvas.clientWidth || 1, height: canvas.clientHeight || 1,
   }).then(() => {
     ready = true
