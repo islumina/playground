@@ -9,18 +9,33 @@ body { max-width: 1200px; margin: auto; padding: 0 24px 40px; }
 a { color: inherit; text-decoration: none; padding-block: 10px; }
 a:hover { text-decoration: underline; }
 a:focus-visible { outline: 2px solid light-dark(#2f7159, #bfe8d4); outline-offset: 4px; border-radius: 4px; }
-header { display: flex; align-items: center; gap: 24px; min-height: 76px; font-size: 15px; }
+header { display: flex; align-items: center; gap: 24px; min-height: 84px; font-size: 15px; }
 .home { display: flex; align-items: center; gap: 10px; margin-inline-end: auto; font-size: 19px; font-weight: 700; }
-h1 { margin: 0; padding: 24px 0 28px; font-size: clamp(30px, 2.4vw + 14px, 44px); line-height: 1.25; font-weight: 600; }
-.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 24px; margin-bottom: 32px; }
-.tiles a { padding: 0; font-weight: 500; }
-.tiles a:first-child { grid-column: 1 / -1; }
-.tiles img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 14px; margin-bottom: 10px; }
+h1 { font-size: 1.5rem; }
+/* The header already says Playground. The heading stays for screen readers. */
+.tiles-title { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 20px; margin-bottom: 40px; }
+.tiles a { padding: 0; font-weight: 600; }
+.tiles a:hover { text-decoration: none; }
+.tiles span { display: block; overflow: hidden; border-radius: 8px; margin-bottom: 8px; }
+.tiles img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+/* The first game leads. A wide crop leaves the next row in view. */
+.tiles a:first-child { grid-column: 1 / -1; font-size: 1.25rem; }
+.tiles a:first-child img { aspect-ratio: 5 / 2; object-position: 50% 80%; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .tiles img { transition: scale .4s ease-out; }
+  .tiles a:hover img { scale: 1.03; }
+}
 .install { display: none; color: light-dark(#4f6661, #a9c2ba); font-size: 14px; }
 .submit { display: inline-block; }
 /* The mark is drawn in the dark colour. */
 @media (prefers-color-scheme: dark) { .home img { filter: invert(1) hue-rotate(180deg); } }
-@media (max-width: 700px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; } }
+@media (max-width: 700px) {
+  body { padding-inline: 16px; }
+  header { min-height: 68px; gap: 20px; }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
+  .tiles a:first-child img { aspect-ratio: 16 / 9; }
+}
 /* Only Safari on iPhone and iPad supports this property. */
 @supports (-webkit-touch-callout: none) {
   @media not all and (display-mode: standalone) { .install { display: block; } }
