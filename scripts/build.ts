@@ -1,7 +1,7 @@
 // npm run build           every game and the site, into dist/
-// npm run build -- racer  only the named games
+// npm run build -- racer  only the named games, without the list page
 import { createHash } from 'node:crypto'
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { build } from 'vite'
@@ -10,19 +10,25 @@ import { list, missing, site } from '../site/pages.ts'
 
 const wanted = process.argv.slice(2)
 for (const id of wanted) if (!games.some(game => game.id === id)) throw Error(`${id}: not in games/index.ts`)
-if (!wanted.length) rmSync('dist', { recursive: true, force: true })
+const built = wanted.length ? games.filter(({ id }) => wanted.includes(id)) : games
 
-for (const { id, title, summary } of games) {
-  if (wanted.length && !wanted.includes(id)) continue
-  await build({
-    configFile: false,
-    root: resolve('games', id),
-    base: './',
-    logLevel: 'warn',
-    cacheDir: resolve('artifacts/vite', id),
-    plugins: [svelte()],
-    build: { outDir: resolve('dist', id), emptyOutDir: true },
-  })
+// One build for all, so the games share PixiJS instead of each carrying a copy.
+await build({
+  configFile: false,
+  root: resolve('games'),
+  base: './',
+  logLevel: 'warn',
+  cacheDir: resolve('artifacts/vite-build'),
+  plugins: [svelte()],
+  build: {
+    outDir: resolve('dist'),
+    emptyOutDir: true,
+    assetsDir: '_assets',
+    rolldownOptions: { input: built.map(({ id }) => resolve('games', id, 'index.html')) },
+  },
+})
+
+for (const { id, title, summary } of built) {
   const file = resolve('dist', id, 'index.html')
   const html = readFileSync(file, 'utf8')
   if (!/<title>.*<\/title>/.test(html)) throw Error(`${id}: index.html has no title`)
@@ -39,7 +45,6 @@ for (const { id, title, summary } of games) {
 
 if (!wanted.length) {
   cpSync('site/public', 'dist', { recursive: true })
-  mkdirSync('dist/_assets')
   // The name changes with the content, so these files can be cached for a year.
   const asset = (source: string, name: string, type: string) => {
     if (!existsSync(source)) throw Error(`${source} is missing`)
