@@ -1,0 +1,626 @@
+import { afterEach, expect, expectTypeOf, test, vi } from 'vitest'
+import { createInput, type Frame } from './index'
+import { decoder, machine } from './state'
+
+test('edges count sources, preserve order and keep taps for one sample', () => {
+  const change = vi.fn()
+  const s = machine(change)
+  s.set('key/A', 'left')
+  s.set('key/A', 'left')
+  s.set('pointer/1', 'jump')
+  s.set('key/ArrowLeft', 'left')
+  s.set('key/A')
+  expect(s.sample()).toEqual({ held:['left','jump'], pressed:['left','jump'] })
+  s.set('key/ArrowLeft')
+  s.set('key/A', 'left')
+  s.set('pointer/2', 'right')
+  s.set('pointer/2')
+  expect(JSON.parse(JSON.stringify(s.sample()))).toEqual({ held:['jump','left'], pressed:['left','right'] })
+  expect(s.sample()).toEqual({ held:['jump','left'], pressed:[] })
+  expect(change.mock.calls).toEqual([['left',true],['jump',true],['left',false],['left',true],['right',true],['right',false]])
+})
+
+test('following a pointer changes action and reset forgets unread presses', () => {
+  const change = vi.fn()
+  const s = machine(change)
+  s.set('p','up')
+  s.set('p','down')
+  s.reset()
+  s.reset()
+  expect(change.mock.calls).toEqual([['up',true],['up',false],['down',true],['down',false]])
+  expect(s.sample()).toEqual({ held:[], pressed:[] })
+})
+
+test('repeat requires a held source and opt-in, including after blur', () => {
+  const change = vi.fn()
+  const s = machine<string>(change,['up'])
+  s.set('key/W','up')
+  s.set('key/A','left')
+  s.sample()
+  s.set('key/W','up',true)
+  s.set('key/A','left',true)
+  expect(s.sample().pressed).toEqual([])
+  s.reset()
+  s.set('key/W','up',true)
+  expect(s.sample().held).toEqual([])
+  expect(change.mock.calls).toEqual([['up',true],['left',true],['up',true],['up',false],['left',false]])
+})
+
+const device = (axes: number[] = [], ...buttons: number[]) => ({
+  mapping:'standard', axes, buttons:Array.from({length:16}, (_,i) => ({ pressed:buttons.includes(i) })),
+})
+
+test('all standard buttons in index order, ignoring missing and non-standard devices', () => {
+  const names = 'south east west north lb rb lt rt select start l3 r3 up down left right'.split(' ')
+  const s = machine<string>()
+  const poll = decoder(Object.fromEntries(names.map(n => [n,n])), s.set)
+  const all = device([], ...names.keys())
+  poll([null, {...all,mapping:''}, {...all,connected:false}])
+  expect(s.sample().held).toEqual([])
+  poll([null,all])
+  expect(s.sample().held).toEqual(names)
+  poll([])
+  expect(s.sample().held).toEqual([])
+})
+
+test('stick hysteresis is independent per axis and includes both boundaries', () => {
+  const s = machine<string>()
+  const poll = decoder({'ls-right':'r','ls-left':'l','ls-up':'u','ls-down':'d'}, s.set)
+  const at = (...axes: number[]) => { poll([device(axes)]); return s.sample().held }
+  expect(at(.5,-.5)).toEqual([])
+  expect(at(.51,-.8)).toEqual(['r','u'])
+  expect(at(.35,-.4)).toEqual(['r','u'])
+  expect(at(.34,-.35)).toEqual(['u'])
+  expect(at(.4,-.34)).toEqual([])
+  expect(at(-1,1)).toEqual(['l','d'])
+  expect(at()).toEqual([])
+})
+
+test('two pads and two controls share an action until the last unplug', () => {
+  const change = vi.fn(), s = machine(change)
+  const poll = decoder({south:'go',rt:'go'}, s.set)
+  poll([device([],0,7), device([],0)])
+  poll([device([],7), null])
+  poll([device([],0)])
+  expect(change.mock.calls).toEqual([['go',true]])
+  poll([])
+  expect(change.mock.calls.at(-1)).toEqual(['go',false])
+})
+
+afterEach(() => vi.unstubAllGlobals())
+
+function browser() {
+  const frames = new Map<number, FrameRequestCallback>()
+  let id = 0
+  const pads = vi.fn((): (ReturnType<typeof device> | null)[] => [device()])
+  vi.stubGlobal('navigator', { getGamepads:pads })
+  vi.stubGlobal('window', new EventTarget())
+  vi.stubGlobal('document', Object.assign(new EventTarget(), {hidden:false}))
+  vi.stubGlobal('HTMLElement', class {})
+  vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => { frames.set(++id,fn); return id })
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id))
+  const tick = () => {
+    for (const [id,fn] of [...frames]) { frames.delete(id); fn(0) }
+  }
+  return { pads, frames, tick }
+}
+
+test('existing pad, sample and frame polling, reset, hidden, disconnect and disposal', () => {
+  const { pads, frames, tick } = browser()
+  const change = vi.fn()
+  const input = createInput({keys:{KeyA:'left'},pad:{south:'jump','ls-left':'left'},change})
+  expectTypeOf(input.sample()).toEqualTypeOf<Frame<'left'|'jump'>>()
+  expect(frames.size).toBe(1)
+  pads.mockReturnValue([device([-1],0)])
+  tick()
+  expect(change.mock.calls).toEqual([['jump',true],['left',true]])
+  input.reset()
+  pads.mockReturnValue([device([-.4],0)])
+  expect(input.sample()).toEqual({held:[],pressed:[]})
+  pads.mockReturnValue([device()])
+  tick()
+  pads.mockReturnValue([device([],0)])
+  expect(input.sample().pressed).toEqual(['jump'])
+  Object.assign(document,{hidden:true})
+  document.dispatchEvent(new Event('visibilitychange'))
+  Object.assign(document,{hidden:false})
+  expect(input.sample().held).toEqual([])
+  pads.mockReturnValue([])
+  tick()
+  expect(frames.size).toBe(0)
+  pads.mockReturnValue([device([],0)])
+  window.dispatchEvent(new Event('gamepadconnected'))
+  expect(input.sample().held).toEqual(['jump'])
+  input.dispose()
+  input.dispose()
+  window.dispatchEvent(new Event('gamepadconnected'))
+  expect(frames.size).toBe(0)
+  expect(input.sample()).toEqual({held:[],pressed:[]})
+})
+
+test('missing or denied gamepads do not leave frames or buttons', () => {
+  const { pads, frames } = browser()
+  pads.mockReturnValue([device([],0)])
+  const input = createInput({keys:{}, pad:{south:'jump'}})
+  expect(input.sample().held).toEqual(['jump'])
+  pads.mockImplementation(() => { throw Error('denied') })
+  expect(input.sample().held).toEqual([])
+  vi.stubGlobal('navigator', {})
+  expect(input.sample().held).toEqual([])
+  expect(frames.size).toBe(0)
+  input.dispose()
+})
+
+test('modified downs, modified ups, Meta recovery, blur and repeat', () => {
+  browser().pads.mockReturnValue([])
+  const input = createInput({ keys:{KeyA:'a',KeyB:'b'},pad:{},repeat:['a'] })
+  const send = (code: string, type = 'keydown', props: KeyboardEventInit = {}) =>
+    !window.dispatchEvent(Object.assign(new Event(type,{cancelable:true}),{code,...props}))
+  for (const modifier of ['ctrlKey','altKey','metaKey']) {
+    expect(send('KeyA','keydown',{[modifier]:true})).toBe(false)
+    expect(send('KeyA')).toBe(true)
+    expect(send('KeyA','keyup',{[modifier]:true})).toBe(true)
+    expect(input.sample().held).toEqual([])
+  }
+  send('KeyA')
+  send('KeyB')
+  send('MetaLeft','keyup')
+  expect(input.sample().held).toEqual([])
+  send('KeyA')
+  window.dispatchEvent(new Event('blur'))
+  send('KeyA','keydown',{repeat:true})
+  expect(input.sample()).toEqual({held:[],pressed:[]})
+  send('KeyA','keyup')
+  send('KeyA')
+  expect(input.sample().held).toEqual(['a'])
+  input.dispose()
+  expect(send('KeyB')).toBe(false)
+})
+
+test('touch follows captured pointers, clamps coordinates and restores handlers and style', () => {
+  browser().pads.mockReturnValue([])
+  const input = createInput({keys:{KeyA:'left',KeyD:'right'},pad:{}})
+  const node = Object.assign(new EventTarget(), {
+    style:{touchAction:'pan-y'}, setPointerCapture:vi.fn(),
+    getBoundingClientRect:() => ({left:10,top:20,width:100,height:20}),
+  })
+  const pick = vi.fn((x: number) => x === 0 ? undefined : x < 0 ? 'left' as const : 'right' as const)
+  const attach = input.touch(pick,{follow:true})
+  const cleanup = attach(node as unknown as HTMLElement)
+  const send = (type: string, pointerId: number, clientX = 60, button = 0) =>
+    (type === 'pointerdown' || type === 'pointermove' ? node : window).dispatchEvent(Object.assign(new Event(type),{pointerId,clientX,clientY:25,button}))
+  expect(node.style.touchAction).toBe('none')
+  expect(node.dispatchEvent(new Event('contextmenu',{cancelable:true}))).toBe(false)
+  send('pointerdown',1,10,2)
+  send('pointermove',1,10)
+  expect(pick).not.toHaveBeenCalled()
+  send('pointerdown',1,10)
+  expect(node.setPointerCapture).toHaveBeenCalledWith(1)
+  expect(pick).toHaveBeenCalledWith(-1,-.5)
+  send('pointermove',1,210)
+  expect(pick).toHaveBeenCalledWith(1,-.5)
+  expect(input.sample()).toEqual({held:['right'],pressed:['left','right']})
+  send('pointermove',1)
+  expect(input.sample().held).toEqual([])
+  send('pointermove',1,10)
+  send('pointerdown',2,10)
+  send('lostpointercapture',1)
+  expect(input.sample().held).toEqual(['left'])
+  send('pointercancel',2)
+  expect(input.sample().held).toEqual([])
+  send('pointerdown',1,10)
+  input.reset()
+  send('pointermove',1,10)
+  expect(input.sample().held).toEqual([])
+  send('pointerdown',2,10)
+  cleanup?.()
+  expect(input.sample().held).toEqual([])
+  expect(node.style.touchAction).toBe('pan-y')
+  attach(node as unknown as HTMLElement)
+  input.dispose()
+  send('pointerdown',3,10)
+  expect(node.style.touchAction).toBe('pan-y')
+  expect(node.dispatchEvent(new Event('contextmenu',{cancelable:true}))).toBe(true)
+  expect(input.sample().held).toEqual([])
+})
+
+const empty = {held:[], pressed:[]}
+function key(code: string, props: object = {}, type = 'keydown') {
+  const event = Object.assign(new Event(type, {cancelable:true}), {code, repeat:false}, props)
+  window.dispatchEvent(event)
+  return event.defaultPrevented
+}
+function pointTarget() {
+  const node = Object.assign(new EventTarget(), {
+    style:{touchAction:''}, setPointerCapture() {},
+    getBoundingClientRect:() => ({left:0,top:0,width:2,height:2}),
+  })
+  return {
+    element:node as unknown as HTMLElement,
+    send(type: string, pointerId: number, clientX = 0) {
+      const target = type === 'pointerdown' || type === 'pointermove' ? node : window
+      target.dispatchEvent(Object.assign(new Event(type), {button:0,pointerId,clientX,clientY:0}))
+    },
+  }
+}
+function setup() {
+  const { pads, tick } = browser()
+  const edges: string[] = []
+  const input = createInput({
+    keys:{Space:'jump',KeyJ:'fire',KeyA:'left'}, pad:{south:'jump'},
+    change(action, down) { edges.push((down ? '+' : '-') + action) },
+  })
+  function button(action: 'fire'|'jump') {
+    const { element, send } = pointTarget()
+    return { send, remove:input.touch(action)(element) }
+  }
+  function pad(down: boolean) {
+    pads.mockReturnValue([down ? device([],0) : device()])
+    tick()
+  }
+  return { input, button, edges, pad, pads }
+}
+
+for (const stop of ['reset','dispose'] as const) {
+  test(`F1 ${stop} on release cancels the following pointer action`, () => {
+    browser()
+    const target = pointTarget()
+    const changes: string[] = []
+    const input = createInput({ keys:{KeyA:'a',KeyB:'b'}, pad:{}, change(action,down) {
+      changes.push(action)
+      if (!down) input[stop]()
+    } })
+    input.touch(x => x < 0 ? 'a' : 'b',{follow:true})(target.element)
+    target.send('pointerdown',1)
+    target.send('pointermove',1,2)
+    expect(changes).toEqual(['a','a'])
+    expect(input.sample()).toEqual(empty)
+  })
+  test(`F2 ${stop} cancels the rest of a pad batch`, () => {
+    const { pads } = browser()
+    const changes: string[] = []
+    const input = createInput({keys:{},pad:{south:'a',east:'b'},change(action,down) {
+      changes.push(action)
+      if (down) input[stop]()
+    }})
+    pads.mockReturnValue([device([],0,1)])
+    expect(input.sample()).toEqual(empty)
+    expect(changes).toEqual(['a','a'])
+  })
+  test(`${stop} during lost key recovery cancels the new press`, () => {
+    browser()
+    const input = createInput({keys:{KeyA:'a'},pad:{},change(_,down) {
+      if (!down) input[stop]()
+    }})
+    key('KeyA')
+    key('KeyA')
+    expect(input.sample()).toEqual(empty)
+  })
+}
+
+test('F6 replacement at the same index starts with fresh buttons and stick', () => {
+  const { pads } = browser()
+  const change = vi.fn()
+  const input = createInput({keys:{},pad:{south:'go',east:'stay','ls-right':'right'},change})
+  pads.mockReturnValue([device([],1),device([1],0)])
+  input.sample()
+  change.mockClear()
+  pads.mockReturnValue([device([],1),device([.4],0)])
+  window.dispatchEvent(Object.assign(new Event('gamepaddisconnected'),{gamepad:{index:1}}))
+  expect(input.sample()).toEqual({held:['stay','go'],pressed:['go']})
+  expect(change.mock.calls).toEqual([['go',false],['right',false],['go',true]])
+})
+
+test('F9 track changes while blurred until focus, even without initial focus', () => {
+  const { input, pad, edges } = setup()
+  pad(true)
+  window.dispatchEvent(new Event('blur'))
+  pad(false)
+  pad(true)
+  expect(input.sample()).toEqual(empty)
+  window.dispatchEvent(new Event('focus'))
+  expect(input.sample()).toEqual(empty)
+  pad(false)
+  pad(true)
+  expect(edges).toEqual(['+jump','-jump','+jump'])
+})
+
+test('D1 one tap between samples survives once', () => {
+  const { input } = setup()
+  key('Space')
+  key('Space',{},'keyup')
+  expect(input.sample()).toEqual({held:[],pressed:['jump']})
+  expect(input.sample()).toEqual(empty)
+})
+
+test('D1 release and press again before the next sample', () => {
+  const { input, edges } = setup()
+  key('Space')
+  input.sample()
+  key('Space',{},'keyup')
+  key('Space')
+  expect(input.sample()).toEqual({held:['jump'],pressed:['jump']})
+  expect(edges).toEqual(['+jump','-jump','+jump'])
+})
+
+test('D1 only the first sample in a frame sees the pad press', () => {
+  const { input, pad } = setup()
+  pad(true)
+  expect(Array.from({length:3}, () => input.sample().pressed)).toEqual([['jump'],[],[]])
+})
+
+test('D1 an unsampled pad tap survives later frames', () => {
+  const { input, pad } = setup()
+  pad(true)
+  pad(false)
+  pad(false)
+  expect(input.sample()).toEqual({held:[],pressed:['jump']})
+})
+
+test('D2 the last source releases the action', () => {
+  const { input, pad, edges } = setup()
+  key('Space')
+  pad(true)
+  key('Space',{},'keyup')
+  expect(input.sample().held).toEqual(['jump'])
+  pad(false)
+  expect(edges).toEqual(['+jump','-jump'])
+})
+
+test('D2 cancelling pointer 1 leaves 10 alone', () => {
+  const { input, button } = setup()
+  const jump = button('jump')
+  jump.send('pointerdown',1)
+  button('fire').send('pointerdown',10)
+  jump.send('pointercancel',1)
+  expect(input.sample().held).toEqual(['fire'])
+})
+
+test('D2 two fingers share a button and one set of window listeners', () => {
+  const { input, button } = setup()
+  const listen = vi.spyOn(window,'addEventListener')
+  const jump = button('jump')
+  button('fire')
+  expect(listen).not.toHaveBeenCalled()
+  jump.send('pointerdown',1)
+  jump.send('pointerdown',2)
+  jump.send('pointerup',1)
+  expect(input.sample().held).toEqual(['jump'])
+  jump.send('lostpointercapture',2)
+  expect(input.sample().held).toEqual([])
+})
+
+for (const type of ['blur','pagehide']) test(`D3 ${type} releases all sources once`, () => {
+  const { input, button, pad, edges } = setup()
+  key('KeyA')
+  button('fire').send('pointerdown',1)
+  pad(true)
+  input.sample()
+  window.dispatchEvent(new Event(type))
+  window.dispatchEvent(new Event(type))
+  expect(input.sample()).toEqual(empty)
+  expect(edges).toEqual(['+left','+fire','+jump','-left','-fire','-jump'])
+})
+
+test('D3 only hidden visibility releases', () => {
+  const { input } = setup()
+  key('KeyA')
+  document.dispatchEvent(new Event('visibilitychange'))
+  expect(input.sample().held).toEqual(['left'])
+  Object.assign(document,{hidden:true})
+  document.dispatchEvent(new Event('visibilitychange'))
+  expect(input.sample()).toEqual(empty)
+})
+
+for (const lost of ['blur','reset']) test(`D3 ${lost} ignores repeats and accepts a fresh down without up`, () => {
+  const { input, pad } = setup()
+  key('Space')
+  pad(true)
+  if (lost === 'reset') input.reset()
+  else window.dispatchEvent(new Event('blur'))
+  window.dispatchEvent(new Event('focus'))
+  key('Space',{repeat:true})
+  pad(true)
+  expect(input.sample()).toEqual(empty)
+  key('Space')
+  expect(input.sample().pressed).toEqual(['jump'])
+  key('Space',{},'keyup')
+  pad(false)
+  pad(true)
+  expect(input.sample().pressed).toEqual(['jump'])
+})
+
+test('D3 cancelled pointer id can press again', () => {
+  const { input, button } = setup()
+  const jump = button('jump')
+  jump.send('pointerdown',1)
+  jump.send('pointercancel',1)
+  input.sample()
+  jump.send('pointerdown',1)
+  expect(input.sample().pressed).toEqual(['jump'])
+})
+
+for (const gone of [[],[null]]) test(`D3 unplug ${JSON.stringify(gone)} keeps keyboard and permits reconnect`, () => {
+  const { input, pads, pad } = setup()
+  key('KeyA')
+  pad(true)
+  input.sample()
+  pads.mockReturnValue(gone)
+  expect(input.sample().held).toEqual(['left'])
+  pad(false)
+  pad(true)
+  expect(input.sample().pressed).toEqual(['jump'])
+})
+
+test('D3 reset drops unread taps', () => {
+  const { input } = setup()
+  key('Space')
+  input.reset()
+  expect(input.sample()).toEqual(empty)
+})
+
+test('D3 detach releases the button and disposal releases the keyboard', () => {
+  const { input, button, edges } = setup()
+  const fire = button('fire')
+  fire.send('pointerdown',1)
+  key('KeyA')
+  fire.remove?.()
+  expect(input.sample().held).toEqual(['left'])
+  input.dispose()
+  expect(input.sample()).toEqual(empty)
+  expect(edges).toEqual(['+fire','+left','-fire','-left'])
+})
+
+test('D4 missing keyup gives a release and fresh press', () => {
+  const { input, edges } = setup()
+  key('KeyJ')
+  input.sample()
+  key('KeyJ')
+  expect(input.sample()).toEqual({held:['fire'],pressed:['fire']})
+  expect(edges).toEqual(['+fire','-fire','+fire'])
+})
+
+test('D4 Meta release recovers lost keyups', () => {
+  const { input } = setup()
+  key('KeyJ')
+  key('MetaLeft',{metaKey:true})
+  key('MetaLeft',{},'keyup')
+  expect(input.sample().held).toEqual([])
+})
+
+test('D4 F8 shortcuts, composing, typing and unbound codes stay with the browser', () => {
+  const { input } = setup()
+  for (const props of [{metaKey:true},{ctrlKey:true},{altKey:true},{isComposing:true}])
+    expect(key('Space',props)).toBe(false)
+  expect(key('KeyQ')).toBe(false)
+  expect(key('')).toBe(false)
+  const typing = Object.assign(new Event('keydown',{cancelable:true}),{code:'Space'})
+  Object.defineProperty(typing,'target',{value:Object.assign(new HTMLElement(),{
+    matches:(selector: string) => selector.includes('textarea'),
+  })})
+  expect(window.dispatchEvent(typing)).toBe(true)
+  expect(input.sample()).toEqual(empty)
+  expect(key('Space')).toBe(true)
+  expect(key('Space',{repeat:true})).toBe(true)
+})
+
+test('F8 physical key with code 229 still works and composing keyup releases', () => {
+  const { input } = setup()
+  expect(key('Space',{keyCode:229})).toBe(true)
+  expect(input.sample().held).toEqual(['jump'])
+  key('Space',{isComposing:true},'keyup')
+  expect(input.sample().held).toEqual([])
+})
+
+for (const code of ['ControlLeft','ControlRight','AltLeft','AltRight','MetaLeft','MetaRight'])
+  test(`D4 rejects ${code}`, () => {
+    browser()
+    expect(() => createInput({keys:{[code]:'go'},pad:{}})).toThrow(TypeError)
+  })
+
+test('D5 fresh JSON frames retain press order', () => {
+  const { input } = setup()
+  key('KeyA')
+  key('Space')
+  const first = input.sample()
+  const saved = {held:['left','jump'],pressed:['left','jump']}
+  expect(JSON.parse(JSON.stringify(first))).toEqual(saved)
+  key('KeyA',{},'keyup')
+  expect(input.sample()).toEqual({held:['jump'],pressed:[]})
+  expect(first).toEqual(saved)
+})
+
+test('D5 callbacks precede sampling and stop on disposal', () => {
+  const { input, edges } = setup()
+  key('Space')
+  expect(edges).toEqual(['+jump'])
+  edges.push(...input.sample().pressed)
+  input.dispose()
+  key('Space',{},'keyup')
+  key('Space')
+  expect(edges).toEqual(['+jump','jump','-jump'])
+})
+
+test('D5 200 seeded timelines match an independent model', () => {
+  for (let seed = 1; seed <= 200; seed++) {
+    const { input, edges, pad, button } = setup()
+    const jump = button('jump'), fire = button('fire')
+    let random = seed, keyboard = false, finger = false, trigger = false
+    let physical = false, active = false, blurred = false
+    const expected: string[] = []
+    let held: string[] = [], pressed: string[] = []
+    function observe() {
+      for (const name of ['jump','fire']) {
+        const down = name === 'jump' ? keyboard || finger || active : trigger
+        if (down === held.includes(name)) continue
+        expected.push((down ? '+' : '-') + name)
+        if (down) {
+          held.push(name)
+          pressed = pressed.filter(a => a !== name).concat(name)
+        } else held = held.filter(a => a !== name)
+      }
+    }
+    for (let n = 0; n < 300; n++) {
+      random = (Math.imul(1664525,random) + 1013904223) >>> 0
+      const op = random >>> 28
+      if (op < 3 || n === 299) {
+        expect(input.sample(),`seed ${seed} step ${n}`).toEqual({held,pressed})
+        pressed = []
+      } else if (op === 3) {
+        window.dispatchEvent(new Event('blur'))
+        blurred = true
+        keyboard = finger = active = trigger = false
+        pressed = []
+      } else if (op === 4) {
+        window.dispatchEvent(new Event('focus'))
+        blurred = false
+      } else if (op < 8) {
+        key('Space')
+        keyboard = false
+        observe()
+        keyboard = true
+      } else if (op === 8) {
+        key('Space',{},'keyup')
+        keyboard = false
+      } else if (op < 11) {
+        physical = !physical
+        pad(physical)
+        active = physical && !blurred
+      } else if (op < 14) {
+        jump.send(finger ? 'pointerup' : 'pointerdown',7)
+        finger = !finger
+      } else {
+        fire.send(trigger ? 'pointercancel' : 'pointerdown',8)
+        trigger = !trigger
+      }
+      observe()
+    }
+    for (const name of ['fire','jump']) {
+      const forAction = (edge: string) => edge.slice(1) === name
+      expect(edges.filter(forAction),`seed ${seed}`).toEqual(expected.filter(forAction))
+    }
+    input.dispose()
+  }
+})
+
+test('sampling inside a pad callback neither drops nor sticks the rest of the batch', () => {
+  const { pads } = browser()
+  const input = createInput({ keys:{}, pad:{ south:'jump', east:'fire', west:'dash' },
+    change(action,down) { if (action === 'fire' && down) input.sample() } })
+  pads.mockReturnValue([device([],0)])
+  input.sample()
+  pads.mockReturnValue([device([],1,2)])
+  expect(input.sample().held).toEqual(['fire','dash'])
+  pads.mockReturnValue([device()])
+  expect(input.sample().held).toEqual([])
+})
+
+test('sampling inside an unplug callback keeps the replacement pad', () => {
+  const { pads } = browser()
+  const input = createInput({ keys:{}, pad:{ south:'jump', east:'fire' },
+    change(_,down) { if (!down) input.sample() } })
+  pads.mockReturnValue([device([],0,1)])
+  input.sample()
+  window.dispatchEvent(Object.assign(new Event('gamepaddisconnected'),{gamepad:{index:0}}))
+  expect(input.sample().held).toEqual(['jump','fire'])
+})

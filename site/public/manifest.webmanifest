@@ -1,0 +1,29 @@
+{
+  "id": "/",
+  "name": "Islumina Playground",
+  "short_name": "Playground",
+  "lang": "zh-TW",
+  "description": "用 Islumina 套件製作的瀏覽器遊戲。",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#17302f",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

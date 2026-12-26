@@ -1,0 +1,55 @@
+# Game integration
+
+Add a directory containing index.html under games. Sibling HTML
+pages are served in development and in the tests, but not published. Use mountPage(App) from
+ui/mount and release page resources in the component's teardown. Shell.svelte
+takes title, muted, toggle and children.
+
+- createRng(seed).next() returns a fraction in [0, 1). Read or assign state
+  to checkpoint the stream. hash(value) uses UTF-8 canonical JSON.
+- record(sim, inputs) returns inputs, steps, hash and events. Pass that result
+  to replay(freshSim, tape). Both advance the supplied sim, drain events after
+  each step and leave disposal to the caller. Inputs must round-trip as JSON.
+- createRunner(sim, { fixed, input, events, render }) takes seconds per tick
+  (default 1/60). Call start for live play or step(inputs) for manual batches.
+  render receives interpolation alpha, 1 for the latest manual state.
+  dispose stops the loop and disposes the sim.
+- Assign window.__lab before async initialisation. Set ready after the first
+  draw, validate inputs in step, and delete the handle on unmount. Use
+  testMode from core/lab to suppress live clocks.
+- Import stage, sound and sparks from #platform. See platform/types.ts.
+  Await stage.app before drawing. The ticker starts stopped, so call
+  app.render() explicitly. Dispose sparks before the stage.
+- A clip is an array of notes. Times are seconds, frequency and glide are
+  start and end Hz, harmonics are amplitudes starting at the fundamental.
+  Check load().failed. Use one sound controller per page because Howler
+  master volume is global. Spark updates take milliseconds.
+
+## Language
+
+`?lang=zh` or `?lang=en` picks the language, otherwise the browser's language does. Write visible
+text as `t(english, chinese)` from ui/locale. State, hashes and events never hold translated text.
+
+## Input
+
+Create one controller per mounted game with `createInput({ keys, pad, repeat, change })`
+from `src/input`. Map physical keyboard codes and standard pad names to action
+strings. List only mapped actions in `repeat`. Use `change(action, down)` for
+immediate commands and releases, including rhythm hits. For continuous input
+read `sample()` at the next tick that can accept a move. It returns JSON arrays
+of held actions in press order and distinct actions pressed since the last
+sample, including short taps. Repeats call `change` only.
+
+Letter labels refer to physical positions. On a German keyboard, `KeyZ` is
+the key marked Y. Only pads with the standard mapping are supported. A pad
+press shorter than one polling interval can be lost between polls.
+
+Attach `{@attach input.touch(action)}` to a control, or pass a picker accepting
+coordinates from -1 to 1 and `{ follow: true }` for dragging. Use `reset()` to
+discard held and pending input on a phase change. Call `dispose()` on unmount.
+The runtime has no imports outside this folder.
+
+Pass an optional `tape` array to `createRunner` to append each simulation input,
+including manual commands. Platformer and heist expose it as `window.__lab.tape`
+only with `?tape=1`. Capture it with the hash in one browser task and call
+`replay(freshSim, { inputs: tape })` in Node.

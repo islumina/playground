@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playground</title>
+<style>
+  body { background:#10192a; color:#fff6da; font:18px system-ui; margin:10vh auto; width:min(90%,42rem) }
+  a { display:block; padding:1em 0; border-top:1px solid #405069; color:#72edcf; text-transform:capitalize }
+</style>
+<h1>Playground</h1>
+<nav></nav>
+<script type="module">
+  for (const path of Object.keys(import.meta.glob('./games/*/index.html', { query: '?url' })).sort()) {
+    const link = document.createElement('a')
+    link.href = path
+    link.textContent = path.split('/')[2]
+    document.querySelector('nav').append(link)
+  }
+</script>
+</html>

@@ -1,0 +1,46 @@
+{
+  "name": "playground",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "imports": {
+    "#platform": "./src/platform/public.ts"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "node scripts/build.ts",
+    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "test": "vitest run",
+    "test:e2e": "vite build && playwright test",
+    "test:site": "playwright test -c site",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "aiaudiojs": "0.7.3",
+    "aibridgejs": "0.7.2",
+    "aiecsjs": "0.7.4",
+    "aieventjs": "0.7.1",
+    "aifsmjs": "0.7.3",
+    "aipooljs": "0.7.1",
+    "aiquadtreejs": "0.7.2",
+    "aispritejs": "0.7.2",
+    "howler": "2.2.4",
+    "pixi.js": "8.24.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@sveltejs/vite-plugin-svelte": "7.4.0",
+    "@tsconfig/svelte": "5.0.9",
+    "@types/howler": "2.2.13",
+    "@types/node": "22.20.8",
+    "svelte": "5.63.0",
+    "svelte-check": "4.8.2",
+    "typescript": "6.0.3",
+    "vite": "8.4.6",
+    "vitest": "4.1.12",
+    "wrangler": "4.173.1"
+  },
+  "license": "MIT"
+}
