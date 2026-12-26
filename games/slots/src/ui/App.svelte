@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { bets, createStore, key as saved, type Past } from '../core/store.ts'
+  import { bets, browserStorage, createStore, key as saved, type Past } from '../core/store.ts'
   import { lang, number, text } from '../core/text.ts'
   import { games, type Game } from '../games/index.ts'
   import { createSound } from '../platform/sound.ts'
@@ -12,13 +12,13 @@
   const query = new URLSearchParams(location.search)
   const held = query.get('test') === '1'
   const asked = { seed: query.get('seed')?.toLowerCase(), round: Number(query.get('round')), game: query.get('game') }
-  /** A seed in the address is for looking at rounds: nothing is saved. */
-  const fixed = asked.seed && /^[0-9a-f]{64}$/.test(asked.seed) ? asked.seed : undefined
-  const store = createStore(localStorage, fixed)
+  const legal = asked.seed && /^[0-9a-f]{64}$/.test(asked.seed) ? asked.seed : undefined
+  const store = createStore(browserStorage(), legal)
+  const fixed = store.refused ? undefined : legal
   const all = games as Record<string, Game>
   const names = Object.keys(all)
   const opening = asked.game ?? store.save.game
-  const first = all[opening] ? opening : names[0]!
+  const first = Object.hasOwn(all, opening) ? opening : names[0]!
   if (fixed && Number.isSafeInteger(asked.round + 1) && asked.round > 0) store.save.rounds[first] = asked.round
 
   let canvas: HTMLCanvasElement
@@ -36,7 +36,8 @@
   let info = $state(false)
   let failed = $state(false)
   let past = $state(store.save.past[first] ?? [])
-  let note = $state(asked.seed !== undefined && !fixed ? text.badSeed : '')
+  let seeds = $state.raw({ now: store.save.seed, spent: store.save.spent })
+  let note = $state(store.refused ? text.liveSeed : asked.seed !== undefined && !fixed ? text.badSeed : '')
   let again = $state<Past | null>(null)
   const game = $derived(all[current]!)
   const poor = $derived(phase === 'idle' && points < bet)
@@ -96,15 +97,26 @@
     if (event.key !== saved) return
     store.sync()
     if (phase !== 'playing') points = store.save.points
-    past = store.save.past[current] ?? []
+    seen()
   }
 
-  function replay(round: number, stake: number) {
+  /** The history and the seeds, from the save. */
+  function seen() {
+    past = store.save.past[current] ?? []
+    seeds = { now: store.save.seed, spent: store.save.spent }
+  }
+
+  function renew() {
+    store.renew()
+    seen()
+  }
+
+  function replay({ round, bet: stake, seed }: Past) {
     info = false
     clear()
     staked = stake
     again = { round, bet: stake, pay: 0 }
-    void session?.replay(round, stake)
+    void session?.replay(round, stake, seed)
   }
 
   function key(event: KeyboardEvent) {
@@ -189,7 +201,7 @@
     </div>
   </footer>
   {#if failed || phase === 'failed'}<p class="failed" role="alert">{text.failed}</p>{/if}
-  {#if info}<Info {game} {bet} seed={store.save.seed} fixed={!!fixed} {past} {replay} close={() => { info = false }} />{/if}
+  {#if info}<Info {game} {bet} {seeds} fixed={!!fixed} {past} {replay} {renew} close={() => { info = false }} />{/if}
 </main>
 
 <style>

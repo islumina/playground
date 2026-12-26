@@ -4,8 +4,8 @@
   import { lang, number, text } from '../core/text.ts'
   import type { Game } from '../games/index.ts'
 
-  let { game, bet, seed, fixed, past, replay, close }: {
-    game: Game, bet: number, seed: string, fixed: boolean, past: Past[], replay: (round: number, bet: number) => void, close: () => void
+  let { game, bet, seeds, fixed, past, replay, renew, close }: {
+    game: Game, bet: number, seeds: { now: string, spent?: string | undefined }, fixed: boolean, past: Past[], replay: (past: Past) => void, renew: () => void, close: () => void
   } = $props()
   let dialog: HTMLDialogElement
   onMount(() => { dialog.showModal() })
@@ -18,6 +18,11 @@
     symbol, pays: (math.kind === 'tumble' ? [...pays] : pays.slice(3)).map(pay => pay * bet / 100),
   })).reverse())
   const points = (pay: number) => number.format(pay * bet / 100)
+  /** SHA-256 of the seed as text, so `printf %s <seed> | shasum -a 256` gives the same. */
+  async function digest(seed: string) {
+    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(seed))
+    return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('')
+  }
   const percent = (x: number) => (x * 100).toFixed(6) + '%'
 </script>
 
@@ -59,15 +64,21 @@
     <h3>{text.past}</h3>
     <div class="heads"><span>{text.round}</span><span>{text.bet}</span><span>{text.win}</span></div>
     <ul>
-      {#each past as p (p.round)}
-        <li><button aria-label={`${text.replay} ${p.round}`} onclick={() => replay(p.round, p.bet)}>
+      {#each past as p ((p.seed ?? '') + p.round)}
+        <li><button aria-label={`${text.replay} ${p.round}`} onclick={() => replay(p)}>
           <span>#{p.round}</span><span>{p.bet}</span><span class="pay">{number.format(p.pay * p.bet / 100)}</span>
           <svg viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z" /></svg>
         </button></li>
       {/each}
     </ul>
   {/if}
-  <p class="seed">{text.seed} {seed}{#if fixed}<br />{text.fixed}{/if}</p>
+  {#if fixed}
+    <p class="seed">{text.seed} {seeds.now}<br />{text.fixed}</p>
+  {:else}
+    <p class="seed">{text.hash} {#await digest(seeds.now) then hash}{hash}{:catch}-{/await}</p>
+    {#if seeds.spent}<p class="seed">{text.spent} {seeds.spent}</p>{/if}
+    <button class="renew" onclick={renew}>{text.renew}</button>
+  {/if}
   <p class="seed">{text.play}</p>
 </dialog>
 
@@ -95,5 +106,6 @@
   .pay { font-weight: 600 }
   .heads span:first-child, li span:first-child { text-align: left; color: #6d6459 }
   svg { width: 22px; height: 22px; display: block; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round }
+  .renew { border: 1px solid #b9ae9f; border-radius: 8px; padding: 0 14px }
   .seed { font-size: 13px; color: #6d6459; overflow-wrap: anywhere; margin-top: 16px }
 </style>

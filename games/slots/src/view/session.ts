@@ -61,15 +61,15 @@ export function createSession(app: Application, options: {
   /** Shows a quiet grid until the first round: the last one played, or round 0 of the seed without its pay. */
   function opening(game: Game) {
     const last = store.save.past[name]?.[0]
-    const { steps } = playRound(game.math, last ? store.save.seed : '0'.repeat(64), last?.round ?? 0)
+    const { steps } = playRound(game.math, last ? last.seed ?? store.save.seed : '0'.repeat(64), last?.round ?? 0)
     const first = steps[0]!
     return first.type === 'spin' ? first.grid : []
   }
 
-  async function show(round: number, stake: number) {
+  async function show(round: number, stake: number, seed = store.save.seed) {
     const game = games[name]!
     bet = stake
-    const result = playRound(game.math, store.save.seed, round)
+    const result = playRound(game.math, seed, round)
     send('PLAY')
     screen!.clock.speed = 1
     await screen!.show(result)
@@ -128,8 +128,8 @@ export function createSession(app: Application, options: {
       await show(round, stake)
     },
     /** Shows a past round again. No points move. */
-    async replay(round: number, stake: number) {
-      if (phase() === 'idle') await show(round, stake)
+    async replay(round: number, stake: number, seed?: string) {
+      if (phase() === 'idle') await show(round, stake, seed)
     },
     look: (x: number, y: number) => screen?.look(x, y),
     step(ms: number) {

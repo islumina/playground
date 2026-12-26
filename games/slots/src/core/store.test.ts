@@ -49,6 +49,26 @@ test('a seed from the address saves nothing', () => {
   expect(createStore(storage).save).toEqual(own.save)
 })
 
+test('the seed in play cannot be looked at, a spent one can', () => {
+  const storage = memory()
+  const own = createStore(storage)
+  own.book('kiln', 0, 100, 250)
+  const seed = own.save.seed
+  const early = createStore(storage, seed)
+  expect(early.refused).toBe(true)
+  // It is the saved game, so the next round is spent, not seen.
+  early.book('kiln', 1, 100, 0)
+  own.renew()
+  expect(own.save).toMatchObject({ spent: seed, rounds: {}, points: allowance + 50 })
+  expect(own.save.seed).not.toBe(seed)
+  own.book('kiln', 0, 100, 0)
+  own.renew()
+  const again = createStore(storage)
+  expect(again.save).toEqual(own.save)
+  expect(again.save.past.kiln!.map(p => [p.seed, p.round])).toEqual([[own.save.spent, 0], [seed, 1], [seed, 0]])
+  expect(createStore(storage, seed).refused).toBe(false)
+})
+
 test('bad saves and short balances are refused', () => {
   expect(parseSave('{"points":-1}')).toBeNull()
   expect(parseSave('nonsense')).toBeNull()

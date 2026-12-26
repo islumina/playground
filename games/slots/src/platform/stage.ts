@@ -1,3 +1,4 @@
+import 'pixi.js/unsafe-eval'
 import { Application } from 'pixi.js'
 
 /** A Pixi canvas that fills its element. Nothing is drawn until the caller renders. */

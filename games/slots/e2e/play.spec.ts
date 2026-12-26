@@ -1,4 +1,5 @@
 import { expect, test as base, type Page } from '@playwright/test'
+import { createHash } from 'node:crypto'
 import { playRound } from '../src/core/engine.ts'
 import { maths, type GameName } from '../src/games/math.ts'
 
@@ -185,6 +186,34 @@ test('a seed in the address is marked as not saved, and a bad address does no ha
   await expect(page.locator('.points')).not.toContainText('不存檔')
   await page.locator('.spin').click()
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('slots:save')!).rounds.kiln)).toBe(5)
+})
+
+test('only the hash of the seed in play shows, and a new seed gives up the old one', async ({ page }) => {
+  await save(page, {})
+  await open(page, `test=1&seed=${seed}`)
+  await expect(page.locator('.won')).toContainText('這個 seed 還在用')
+  await expect(page.locator('.points')).not.toContainText('不存檔')
+  await page.locator('.spin').click()
+  await finish(page)
+  await page.getByRole('button', { name: '賠率' }).click()
+  await expect(page.locator('dialog')).toContainText(createHash('sha256').update(seed).digest('hex'))
+  await expect(page.locator('dialog')).not.toContainText(seed)
+  await page.getByRole('button', { name: '換新 seed' }).click()
+  await expect(page.locator('dialog')).toContainText(`上一個 seed ${seed}`)
+  // The old round still replays from the seed it was played with.
+  await page.getByRole('button', { name: '重播 0' }).click()
+  await finish(page)
+  const { pay } = playRound(maths.kiln, seed, 0)
+  if (pay) expect(await shown(page, '.won strong')).toBe(pay)
+  else await expect(page.locator('.won strong')).toHaveCount(0)
+})
+
+test('an unknown game in the address or the save opens the first one', async ({ page }) => {
+  await save(page, { game: 'constructor' })
+  await open(page, 'test=1')
+  await expect(page.locator('.tab.on')).toHaveText('柴窯')
+  await open(page, 'test=1&game=toString')
+  await expect(page.locator('.tab.on')).toHaveText('柴窯')
 })
 
 test('running out of points offers a free refill', async ({ page }) => {
