@@ -230,6 +230,9 @@
   .spin:active { transform: scale(.96) }
   .spin span { font-weight: 700; font-size: 15px }
   .failed { position: absolute; inset: 40% 10% auto; text-align: center; z-index: 3 }
+  @media (max-width: 420px) { .tab { padding: 0 4px; font-size: 15px } }
+  @media (max-width: 380px) { .tab { padding: 0 2px; font-size: 14px } }
+  @media (max-width: 340px) { nav { gap: 0 } .tab { padding: 0; font-size: 12px } }
   @media (orientation: landscape) and (max-height: 620px) {
     main { grid-template: "nav table tools" 48px "won table foot" 1fr / 132px 1fr 132px; }
     main::before { background: linear-gradient(90deg, rgb(0 0 0 / .55) 40px, transparent 190px, transparent calc(100% - 210px), rgb(0 0 0 / .55) calc(100% - 50px)) }

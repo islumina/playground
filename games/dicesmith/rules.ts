@@ -7,7 +7,7 @@ export type Owners = readonly number[]
 export const faces = 6
 export const modes = [
   { name: t('Two dice', '兩顆'), dice: 2 },
-  { name: t('First place', '先手'), dice: 3 },
+  { name: t('First', '先手'), dice: 3 },
   { name: t('Every order', '全部順序'), dice: 3 },
 ] as const
 export type Mode = 0 | 1 | 2

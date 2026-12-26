@@ -247,6 +247,7 @@
   .go { background:var(--ink); color:#f6f2ea; font-size:21px; font-weight:600; white-space:nowrap }
   .go:disabled { background:#26211b59 }
 
+  @media (max-width:340px) { .levels { font-size:15px } .levels button { padding:0 } .row { gap:8px } }
   @media (max-height:700px) and (orientation:portrait) {
     header { padding-top:0; padding-bottom:0 }
     section { padding-bottom:8px }

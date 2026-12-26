@@ -222,7 +222,7 @@
   header,section { pointer-events:auto; background:var(--ground) }
   header { display:flex; align-items:center; padding:calc(2px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right)) 2px calc(8px + env(safe-area-inset-left)) }
   .modes { flex:1; font-size:18px; white-space:nowrap }
-  .modes button { padding:0 9px; opacity:.72 }
+  .modes button { min-width:44px; padding:0 7px; opacity:.72 }
   .modes [aria-pressed=true] { opacity:1; font-weight:600; text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:6px }
   .bench { margin:6px 8px }
   section { padding:14px calc(18px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left)) }
@@ -246,7 +246,8 @@
   .row button:disabled { color:#f4e9d666 }
   .row .go { background:#efe0c4; color:#241a12; font-size:22px; font-weight:600; box-shadow:none }
 
-  @media (max-width:380px) { .modes { font-size:17px } .modes button { padding:0 5px } }
+  @media (max-width:380px) { .modes { font-size:17px } .modes button { padding:0 4px } }
+  @media (max-width:340px) { .modes { font-size:15px } .modes button { padding:0 2px } }
   @media (min-width:700px) { section > * { width:min(100%,600px); margin-left:auto; margin-right:auto } }
   @media (orientation:landscape) and (max-height:560px) {
     main { grid-template:auto minmax(0,1fr) / minmax(0,1fr) 340px }
