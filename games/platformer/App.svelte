@@ -136,7 +136,7 @@
     </div>
     <nav aria-label={t('Controls','控制')}>
       {#each (['left','right','jump'] as const) as action,i (action)}
-        <button aria-label={[t('left','左'),t('right','右'),t('jump','跳')][i]} {@attach input.touch(action, { follow:action === 'left' || action === 'right' })}>
+        <button aria-label={[t('left A','左 A'),t('right D','右 D')][i]} {@attach input.touch(action, { follow:action === 'left' || action === 'right' })}>
           {['←','→',t('Jump ↑','跳 ↑')][i]} <kbd>{['A','D',t('Space','空白鍵')][i]}</kbd>
         </button>
       {/each}

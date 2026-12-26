@@ -110,7 +110,7 @@ test.describe('phone', () => {
     await page.getByRole('button',{name:/Start/}).tap()
     await expect(page.locator('canvas')).toBeInViewport({ratio:1})
     const points = await Promise.all(['right','jump'].map(async (name,id) => {
-      const button = page.getByRole('button',{name,exact:true})
+      const button = page.getByRole('button',{name:new RegExp('^'+name,'i')})
       await expect(button).toBeInViewport({ratio:1})
       const box = (await button.boundingBox())!
       return { id,x:box.x+box.width/2,y:box.y+box.height/2 }

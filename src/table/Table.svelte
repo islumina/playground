@@ -274,7 +274,7 @@
   .stake button:disabled { opacity:.3 }
   .go { border-radius:4px; background:var(--ink); color:var(--ground); font-size:22px; font-weight:600; white-space:nowrap; font-variant-numeric:tabular-nums }
   .go:disabled { opacity:.35 }
-  .note { margin-top:8px; text-align:center; font-size:14px; opacity:.72 }
+  .note { margin-top:8px; text-align:center; font-size:14px; opacity:.8 }
   :global(dialog p + p) { margin-top:9px }
 
   @media (max-height:700px) and (orientation:portrait) {

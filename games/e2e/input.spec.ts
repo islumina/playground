@@ -83,7 +83,7 @@ test('platformer records a slide from right to left without lifting', async ({pa
   await page.keyboard.press('Enter')
   const session = await page.context().newCDPSession(page)
   for (const [type,name] of [['touchStart','right'],['touchMove','left']] as const) {
-    const box = (await page.getByRole('button',{name,exact:true}).boundingBox())!
+    const box = (await page.getByRole('button',{name:new RegExp('^'+name)}).boundingBox())!
     await session.send('Input.dispatchTouchEvent',{type,touchPoints:[{x:box.x+box.width/2,y:box.y+box.height/2}]})
     await expect.poll(() => page.evaluate(() => window.__lab!.tape!.at(-1))).toBe(name)
   }
