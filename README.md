@@ -15,11 +15,16 @@ Browser games made with the [Islumina](https://islumina.org) packages, at [playg
 | Mining season 採礦季 | `games/mining` |
 | Fair dice 先手骰工坊 | `games/dicesmith` |
 | Dice 擲骰 | `games/dice` |
+| Kite 放風箏 | `games/kite` |
+| Stone skipping 打水漂 | `games/skip` |
+| Tide marks 潮汐牌 | `games/tide` |
+| Weather wheel 天氣轉盤 | `games/weather` |
+| Firefly pond 螢火池 | `games/fireflies` |
 | Wood Kiln 柴窯, Orchard 果園, Snow Fox 雪狐 | `games/slots` |
 
-Dice and the slot games use virtual points only. They have no cash value and nothing can be bought. The slot games return 99%, worked out in `games/slots/math`. Dice returns 98.28% to 99%, depending on the line, because its pays round down to 0.01 (`games/dice/rules.ts`).
+Dice, the slot games, Kite, Stone skipping, Tide marks, Weather wheel and Firefly pond use virtual points only. They have no cash value and nothing can be bought. The slot games return 99%, worked out in `games/slots/math`. Dice returns 98.28% to 99%, depending on the line, because its pays round down to 0.01 (`games/dice/rules.ts`). The other five return 98% to 99%, worked out in the `rules.ts` of each and checked by its tests.
 
-Each folder under `games/` builds on its own. `src/` holds what they share: input, audio, stage, language and replay. `site/` holds the list page.
+Each folder under `games/` builds on its own. `src/` holds what they share: input, audio, stage, language, replay and the table of virtual points. `site/` holds the list page.
 
 ```sh
 npm ci
@@ -47,4 +52,4 @@ Cloudflare Workers Builds deploys `main`, using `wrangler.toml`.
 
 MIT. The Archivo font in `site/public/fonts` is under the SIL Open Font License, see `archivo-OFL.txt`; Forum and Barlow Semi Condensed come from npm under the same licence.
 
-The pictures of the slot games were generated with SDXL from text prompts. All other pictures are drawn in code or path traced from formulas.
+The pictures of the slot games and the backdrops of Kite, Stone skipping, Tide marks, Weather wheel and Firefly pond were generated with SDXL from text prompts. All other pictures are drawn in code or path traced from formulas.

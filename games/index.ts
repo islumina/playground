@@ -64,6 +64,31 @@ export const games: readonly Game[] = [
     summary: { zh: '選一邊再擲骰。虛擬點數，不能兌換。', en: 'Pick a side and roll. Virtual points, no cash value.' },
   },
   {
+    id: 'kite',
+    title: { zh: '放風箏', en: 'Kite' },
+    summary: { zh: '趁線還沒斷，把風箏收回來。虛擬點數，不能兌換。', en: 'Bring the kite in before its line snaps. Virtual points, no cash value.' },
+  },
+  {
+    id: 'skip',
+    title: { zh: '打水漂', en: 'Stone skipping' },
+    summary: { zh: '先選多遠，再把石頭丟出去。虛擬點數，不能兌換。', en: 'Choose a distance, then throw the stone. Virtual points, no cash value.' },
+  },
+  {
+    id: 'tide',
+    title: { zh: '潮汐牌', en: 'Tide marks' },
+    summary: { zh: '猜下一張潮位更高還是更低。虛擬點數，不能兌換。', en: 'Will the next tide be higher or lower? Virtual points, no cash value.' },
+  },
+  {
+    id: 'weather',
+    title: { zh: '天氣轉盤', en: 'Weather wheel' },
+    summary: { zh: '選一種天氣，再轉動木輪。虛擬點數，不能兌換。', en: 'Pick a weather and spin the wooden wheel. Virtual points, no cash value.' },
+  },
+  {
+    id: 'fireflies',
+    title: { zh: '螢火池', en: 'Firefly pond' },
+    summary: { zh: '選幾片荷葉，等螢火蟲停上來。虛擬點數，不能兌換。', en: 'Choose lily pads and wait for the fireflies. Virtual points, no cash value.' },
+  },
+  {
     id: 'kiln',
     folder: 'slots',
     title: { zh: '柴窯', en: 'Wood Kiln' },

@@ -66,3 +66,15 @@ Pass an optional `tape` array to `createRunner` to append each simulation input,
 including manual commands. Platformer and heist expose it as `window.__lab.tape`
 only with `?tape=1`. Capture it with the hash in one browser task and call
 `replay(freshSim, { inputs: tape })` in Node.
+
+## Virtual points
+
+`table/table.ts` runs one round at a time on a balance of virtual points: a game gives it `Rules`
+that start a round, change it with a move and say what it pays. Points and multipliers are whole
+hundredths, and `draw(n)` is unbiased. A round is decided by the rules alone. Pictures only show it.
+`table/Table.svelte` is the page around it: balance, stake, main button, keys, help and mute.
+
+- Without `turns` or `tick`, a round ends when the view's `advance` returns true.
+- With `tick`, that move is sent sixty times a second until the round ends.
+- With `turns`, the round waits for the player.
+- Prove the return of every bet in the game's tests, then check it by simulation.
