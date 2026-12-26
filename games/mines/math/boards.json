@@ -1,0 +1,43 @@
+{
+ "width": 7,
+ "height": 10,
+ "boards": 1500,
+ "table": {
+  "Easy": {
+   "mines": 9,
+   "density": 0.129,
+   "triesMean": 2,
+   "triesP99": 7,
+   "triesMax": 13,
+   "singleClueSteps": 18.1,
+   "twoClueSteps": 0,
+   "countSteps": 0,
+   "msP50": 0.18,
+   "msP99": 1.1
+  },
+  "Medium": {
+   "mines": 13,
+   "density": 0.186,
+   "triesMean": 12.6,
+   "triesP99": 56,
+   "triesMax": 105,
+   "singleClueSteps": 23.9,
+   "twoClueSteps": 4.2,
+   "countSteps": 0.1,
+   "msP50": 1.14,
+   "msP99": 7.3
+  },
+  "Hard": {
+   "mines": 16,
+   "density": 0.229,
+   "triesMean": 28.9,
+   "triesP99": 140,
+   "triesMax": 206,
+   "singleClueSteps": 26.3,
+   "twoClueSteps": 4.1,
+   "countSteps": 0.2,
+   "msP50": 2.05,
+   "msP99": 14.5
+  }
+ }
+}

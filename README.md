@@ -1,6 +1,6 @@
 # Islumina Playground
 
-Browser games made with the [Islumina](https://islumina.org) packages, at [playground.islumina.org](https://playground.islumina.org). Everything is drawn or synthesised in code.
+Browser games made with the [Islumina](https://islumina.org) packages, at [playground.islumina.org](https://playground.islumina.org). Sound is synthesised in code.
 
 | Game | Folder |
 | --- | --- |
@@ -11,8 +11,15 @@ Browser games made with the [Islumina](https://islumina.org) packages, at [playg
 | Sky Post 平台 | `games/platformer` |
 | Sunset Press 節奏 | `games/rhythm` |
 | Sokoban 倉庫番 | `games/sokoban` |
+| No-guess mines 踩地雷 | `games/mines` |
+| Mining season 採礦季 | `games/mining` |
+| Fair dice 先手骰工坊 | `games/dicesmith` |
+| Dice 擲骰 | `games/dice` |
+| Wood Kiln 柴窯, Orchard 果園, Snow Fox 雪狐 | `games/slots` |
 
-Each game is one folder and builds on its own. `src/` holds what they share: input, audio, stage, language and replay. `site/` holds the list page.
+Dice and the slot games use virtual points only. They have no cash value and nothing can be bought. Their return is 99%, worked out in `games/slots/math` and `games/dice/rules.ts`.
+
+Each folder under `games/` builds on its own. `src/` holds what they share: input, audio, stage, language and replay. `site/` holds the list page.
 
 ```sh
 npm ci
@@ -29,7 +36,7 @@ npm run test:e2e        # every game in a browser, about five minutes with a GPU
 ## Adding a game
 
 1. Make `games/<id>/` with an `index.html` and a 16:9 `poster.webp`. `src/README.md` explains the shared code.
-2. Add it to `games/index.ts`. A folder that is not listed there is not published.
+2. Add it to `games/index.ts`. Games that share a folder give it as `folder` and name their pictures `poster-<id>.webp`. A folder that is not listed there is not published.
 3. Run `npm run build && npm run test:site`.
 
 ## Deployment
@@ -38,4 +45,6 @@ Cloudflare Workers Builds deploys `main`, using `wrangler.toml`.
 
 ## Licence
 
-MIT. The Archivo font in `site/public/fonts` is under the SIL Open Font License, see `archivo-OFL.txt`.
+MIT. The Archivo font in `site/public/fonts` is under the SIL Open Font License, see `archivo-OFL.txt`; Forum and Barlow Semi Condensed come from npm under the same licence.
+
+The pictures of the slot games were generated with SDXL from text prompts. All other pictures are drawn in code or path traced from formulas.

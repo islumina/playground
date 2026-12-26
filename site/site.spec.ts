@@ -1,5 +1,5 @@
-import { expect, test as base } from '@playwright/test'
-import { games } from '../games/index.ts'
+import { expect, test as base, type Page } from '@playwright/test'
+import { address, games } from '../games/index.ts'
 
 // Every test fails on a console error, an exception or a missing file.
 const test = base.extend<{ clean: void }>({
@@ -11,6 +11,13 @@ const test = base.extend<{ clean: void }>({
     await use()
     expect(problems).toEqual([])
   }, { auto: true }],
+})
+
+/** What a player sees change first: the state of the game, or of the slot round. */
+const state = (page: Page) => page.evaluate(() => {
+  const slots = Reflect.get(window, '__slots') as { session: { phase(): string } } | undefined
+  const lab = window.__lab
+  return slots ? slots.session.phase() : lab?.ready ? lab.phase + lab.hash() : 'loading'
 })
 
 for (const [home, lang] of [['/', 'zh-Hant-TW'], ['/en/', 'en']] as const) {
@@ -26,16 +33,18 @@ for (const [home, lang] of [['/', 'zh-Hant-TW'], ['/en/', 'en']] as const) {
       })).toBe(true)
     })
   }
-  for (const { id } of games) {
+  for (const game of games) {
+    const { id } = game
     test(`${lang} ${id} starts on a landscape phone and goes back`, async ({ page }) => {
       await page.setViewportSize({ width: 734, height: 343 })
       await page.goto(home)
-      await page.locator(`.tiles a[href^="/${id}/"]`).click()
-      await page.waitForFunction(() => window.__lab?.ready)
+      await page.locator(`.tiles a[href="${address(game, home === '/' ? 'zh' : 'en')}"]`).click()
+      await expect.poll(() => state(page), { timeout: 30_000 }).not.toBe('loading')
       await expect(page.locator('html')).toHaveAttribute('lang', lang)
-      await page.locator('.primary,.main,article button').first().click()
-      await expect.poll(() => page.evaluate(() => window.__lab!.phase)).not.toBe('title')
-      await page.locator('header a').click()
+      const before = await state(page)
+      await page.locator(id === 'mines' ? 'canvas' : '.primary,.main,article button,.roll,.go,.spin').first().click()
+      await expect.poll(() => state(page)).not.toBe(before)
+      await page.locator(`a[href="${home}"]`).first().click()
       await expect(page).toHaveURL(home)
     })
   }
@@ -48,6 +57,6 @@ test('manifests, icons and the sitemap load', async ({ request }) => {
     for (const { src } of (await response.json()).icons) expect((await request.get(src)).ok()).toBe(true)
   }
   const sitemap = await (await request.get('/sitemap.xml')).text()
-  for (const { id } of games) expect(sitemap).toContain(`/${id}/</loc>`)
+  for (const { id, folder } of games) expect(sitemap).toContain(`/${folder ?? id}/</loc>`)
   expect((await request.get('/nope/')).status()).toBe(404)
 })

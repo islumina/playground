@@ -1,6 +1,8 @@
-/** The games on the site, in display order. The code and poster.webp are in games/<id>/. */
+/** The games on the site, in display order. The code is in games/<id>/. */
 interface Game {
   readonly id: string
+  /** For a game that shares its folder with others: games/<folder>/, opened with ?game=<id>. */
+  readonly folder?: string
   readonly title: { readonly zh: string, readonly en: string }
   readonly summary: { readonly zh: string, readonly en: string }
 }
@@ -41,4 +43,47 @@ export const games: readonly Game[] = [
     title: { zh: '倉庫番', en: 'Sokoban' },
     summary: { zh: '把木箱推到綠色標記上。', en: 'Push every crate onto a green target.' },
   },
+  {
+    id: 'mines',
+    title: { zh: '踩地雷', en: 'No-guess mines' },
+    summary: { zh: '每一盤都能靠推理解完，不用猜。', en: 'Every board can be solved by reasoning alone.' },
+  },
+  {
+    id: 'mining',
+    title: { zh: '採礦季', en: 'Mining season' },
+    summary: { zh: '三十天內蓋礦機、賣礦，賺贏工頭。', en: 'Build rigs and sell ore for thirty days, and beat the foreman.' },
+  },
+  {
+    id: 'dicesmith',
+    title: { zh: '先手骰工坊', en: 'Fair dice' },
+    summary: { zh: '交換骰子上的數字，讓每顆一樣公平。', en: 'Swap numbers between dice until every one is fair.' },
+  },
+  {
+    id: 'dice',
+    title: { zh: '擲骰', en: 'Dice' },
+    summary: { zh: '選一邊再擲骰。虛擬點數，不能兌換。', en: 'Pick a side and roll. Virtual points, no cash value.' },
+  },
+  {
+    id: 'kiln',
+    folder: 'slots',
+    title: { zh: '柴窯', en: 'Wood Kiln' },
+    summary: { zh: '燒滿一窯陶器的老虎機。虛擬點數，不能兌換。', en: 'A slot game about filling a kiln. Virtual points, no cash value.' },
+  },
+  {
+    id: 'orchard',
+    folder: 'slots',
+    title: { zh: '果園', en: 'Orchard' },
+    summary: { zh: '水果消掉再落下的老虎機。虛擬點數，不能兌換。', en: 'A slot game of falling fruit. Virtual points, no cash value.' },
+  },
+  {
+    id: 'fox',
+    folder: 'slots',
+    title: { zh: '雪狐', en: 'Snow Fox' },
+    summary: { zh: '雪狐每轉走一格的老虎機。虛擬點數，不能兌換。', en: 'A slot game with a fox that walks the reels. Virtual points, no cash value.' },
+  },
 ]
+
+/** The address of a game below the site root. */
+export const address = ({ id, folder }: Game, lang: 'zh' | 'en') => folder ? `/${folder}/?game=${id}&lang=${lang}` : `/${id}/?lang=${lang}`
+/** The list picture: 16:9 WebP. */
+export const poster = ({ id, folder }: Game) => folder ? `games/${folder}/poster-${id}.webp` : `games/${id}/poster.webp`

@@ -12,5 +12,6 @@ export default defineConfig({
   plugins: [svelte()],
   cacheDir: 'artifacts/vite',
   build: { outDir: 'artifacts/test', rolldownOptions: { input: [resolve('index.html'), ...pages] } },
-  test: { include: ['src/**/*.test.ts', 'games/**/tests/*.test.ts'] },
+  // The slowest test takes 2 s alone and much longer on a busy machine.
+  test: { include: ['src/**/*.test.ts', 'games/**/*.test.ts'], testTimeout: 60_000 },
 })

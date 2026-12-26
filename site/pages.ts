@@ -1,4 +1,4 @@
-import { games } from '../games/index.ts'
+import { address, games } from '../games/index.ts'
 
 export const site = 'https://playground.islumina.org'
 
@@ -37,7 +37,7 @@ export function list(lang: 'zh' | 'en', style: string, posters: Readonly<Record<
   const en = lang === 'en'
   return page(lang, 'Islumina Playground', style, `<h1 class="tiles-title">${en ? 'Games' : '遊戲'}</h1>
 <div class="tiles">
-${games.map(({ id, title }, i) => `<a href="/${id}/?lang=${lang}"><span><img src="${posters[id]}" alt="" width="1280" height="720"${i > 3 ? ' loading="lazy"' : ''}></span>${title[lang]}</a>`).join('\n')}
+${games.map((game, i) => `<a href="${address(game, lang)}"><span><img src="${posters[game.id]}" alt="" width="1280" height="720"${i > 3 ? ' loading="lazy"' : ''}></span>${game.title[lang]}</a>`).join('\n')}
 </div>
 <p class="install">${en ? '⋯ → Share → Add to Home Screen to play without the address bar.' : '⋯ → 分享 → 加入主畫面，玩的時候就沒有網址列。'}</p>
 <a class="submit" href="https://github.com/islumina/.github/issues/new?template=showcase.yml">${en ? 'Submit a project' : '提交作品'}</a>`, `

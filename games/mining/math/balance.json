@@ -1,0 +1,156 @@
+{
+ "seeds": [
+  1,
+  2000
+ ],
+ "foreman": {
+  "first": "middle",
+  "payback": 1,
+  "reserve": 0,
+  "stop": 27,
+  "sellAt": 220,
+  "late": 1,
+  "hold": "never",
+  "forge": 3,
+  "until": 18,
+  "crew": 0,
+  "odds": 0,
+  "drillFirst": true
+ },
+ "reader": {
+  "first": "near",
+  "payback": 1,
+  "reserve": 0,
+  "stop": 27,
+  "sellAt": 200,
+  "late": 1,
+  "hold": "weigh",
+  "forge": 8,
+  "until": 22,
+  "crew": 0,
+  "odds": 75,
+  "drillFirst": false
+ },
+ "table": {
+  "foreman": {
+   "mean": 33789,
+   "ci95": 285,
+   "p10": 24915,
+   "p50": 34273,
+   "p90": 41635,
+   "ahead": 0,
+   "rigs": 9.8,
+   "level": 3
+  },
+  "reads test drills, orders and odds": {
+   "mean": 41781,
+   "ci95": 291,
+   "p10": 32938,
+   "p50": 42299,
+   "p90": 49785,
+   "ahead": 87,
+   "rigs": 10.6,
+   "level": 4.5
+  },
+  "ignores drills, starts in the middle": {
+   "mean": 37039,
+   "ci95": 338,
+   "p10": 26950,
+   "p50": 37825,
+   "p90": 46445,
+   "ahead": 76,
+   "rigs": 10.1,
+   "level": 4.4
+  },
+  "ignores orders": {
+   "mean": 39638,
+   "ci95": 305,
+   "p10": 30664,
+   "p50": 40466,
+   "p90": 47675,
+   "ahead": 81,
+   "rigs": 10.5,
+   "level": 4.4
+  },
+  "keeps all ore for orders": {
+   "mean": 30915,
+   "ci95": 233,
+   "p10": 24076,
+   "p50": 30754,
+   "p90": 37786,
+   "ahead": 32,
+   "rigs": 7.6,
+   "level": 4.2
+  },
+  "upgrades at any chance": {
+   "mean": 26236,
+   "ci95": 331,
+   "p10": 17510,
+   "p50": 25471,
+   "p90": 35931,
+   "ahead": 18,
+   "rigs": 8.3,
+   "level": 4.6
+  },
+  "upgrades only at 90% and up": {
+   "mean": 41605,
+   "ci95": 214,
+   "p10": 35365,
+   "p50": 41679,
+   "p90": 47596,
+   "ahead": 91,
+   "rigs": 10.6,
+   "level": 3.4
+  },
+  "never upgrades": {
+   "mean": 33039,
+   "ci95": 159,
+   "p10": 28512,
+   "p50": 32921,
+   "p90": 37795,
+   "ahead": 40,
+   "rigs": 9.4,
+   "level": 0
+  },
+  "sells every day": {
+   "mean": 37054,
+   "ci95": 270,
+   "p10": 28628,
+   "p50": 37567,
+   "p90": 44488,
+   "ahead": 68,
+   "rigs": 10.3,
+   "level": 4.5
+  },
+  "stops building on day 12": {
+   "mean": 31778,
+   "ci95": 317,
+   "p10": 21992,
+   "p50": 32335,
+   "p90": 40670,
+   "ahead": 38,
+   "rigs": 4.8,
+   "level": 4.5
+  },
+  "builds to the end": {
+   "mean": 31371,
+   "ci95": 207,
+   "p10": 25107,
+   "p50": 31843,
+   "p90": 37241,
+   "ahead": 33,
+   "rigs": 16.1,
+   "level": 4.4
+  },
+  "one rig, no upgrades": {
+   "mean": 9422,
+   "ci95": 51,
+   "p10": 7951,
+   "p50": 9427,
+   "p90": 10911,
+   "ahead": 0,
+   "rigs": 1,
+   "level": 0
+  }
+ }
+}

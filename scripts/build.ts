@@ -5,12 +5,13 @@ import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { build } from 'vite'
-import { games } from '../games/index.ts'
+import { games, poster } from '../games/index.ts'
 import { list, missing, site } from '../site/pages.ts'
 
 const wanted = process.argv.slice(2)
-for (const id of wanted) if (!games.some(game => game.id === id)) throw Error(`${id}: not in games/index.ts`)
-const built = wanted.length ? games.filter(({ id }) => wanted.includes(id)) : games
+const folders = [...new Set(games.map(({ id, folder }) => folder ?? id))]
+for (const folder of wanted) if (!folders.includes(folder)) throw Error(`${folder}: not in games/index.ts`)
+const built = wanted.length ? wanted : folders
 
 // One build for all, so the games share PixiJS instead of each carrying a copy.
 await build({
@@ -24,23 +25,26 @@ await build({
     outDir: resolve('dist'),
     emptyOutDir: true,
     assetsDir: '_assets',
-    rolldownOptions: { input: built.map(({ id }) => resolve('games', id, 'index.html')) },
+    rolldownOptions: { input: built.map(folder => resolve('games', folder, 'index.html')) },
   },
 })
 
-for (const { id, title, summary } of built) {
-  const file = resolve('dist', id, 'index.html')
+for (const folder of built) {
+  const inside = games.filter(({ id, folder: shared }) => (shared ?? id) === folder)
+  const name = inside.map(({ title }) => `${title.zh} ${title.en}`).join('、')
+  const { summary } = inside[0]!
+  const file = resolve('dist', folder, 'index.html')
   const html = readFileSync(file, 'utf8')
-  if (!/<title>.*<\/title>/.test(html)) throw Error(`${id}: index.html has no title`)
+  if (!/<title>.*<\/title>/.test(html)) throw Error(`${folder}: index.html has no title`)
   writeFileSync(file, html.replace(/<title>.*<\/title>/, () => [
-    `<title>${title.zh} ${title.en} | Islumina</title>`,
+    `<title>${name} | Islumina</title>`,
     `<meta name="description" content="${summary.zh} ${summary.en}">`,
-    `<link rel="canonical" href="${site}/${id}/">`,
+    `<link rel="canonical" href="${site}/${folder}/">`,
     '<link rel="icon" href="/favicon.svg">',
     '<link rel="manifest" href="/manifest.webmanifest">',
     '<link rel="apple-touch-icon" href="/apple-touch-icon.png">',
   ].join('\n')))
-  console.log(`dist/${id}/`)
+  console.log(`dist/${folder}/`)
 }
 
 if (!wanted.length) {
@@ -54,11 +58,11 @@ if (!wanted.length) {
     return path
   }
   const style = asset('site/style.css', 'style', 'css')
-  const posters = Object.fromEntries(games.map(({ id }) => [id, asset(`games/${id}/poster.webp`, id, 'webp')]))
+  const posters = Object.fromEntries(games.map(game => [game.id, asset(poster(game), game.id, 'webp')]))
   writeFileSync('dist/index.html', list('zh', style, posters))
   writeFileSync('dist/en/index.html', list('en', style, posters))
   writeFileSync('dist/404.html', missing(style))
-  const urls = ['/', '/en/', ...games.map(({ id }) => `/${id}/`)]
+  const urls = ['/', '/en/', ...folders.map(folder => `/${folder}/`)]
   writeFileSync('dist/sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
     urls.map(url => `<url><loc>${site}${url}</loc></url>`).join('') + '</urlset>\n')
   console.log('dist/')
