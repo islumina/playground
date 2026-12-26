@@ -1,4 +1,4 @@
-import { addComponent, createEntity, createWorld, defineObjectComponent, destroyWorld, getComponent, removeComponent, setComponent, type EntityId } from 'aiecsjs'
+import { addComponent, createEntity, createWorld, defineObjectComponent, disposeWorld, getComponent, removeComponent, setComponent, type EntityId } from 'aiecsjs'
 import { onAdd, onRemove, onSet } from 'aiecsjs/observers'
 import { addRelation, defineRelation, getRelationTargets, removeRelation } from 'aiecsjs/relations'
 import { fromJSON, toJSON } from 'aiecsjs/serialize'
@@ -86,7 +86,7 @@ export function createSim() {
   }
   let saved: ReturnType<typeof snapshot> | undefined
   function restore(save: ReturnType<typeof snapshot>) {
-    destroyWorld(world)
+    disposeWorld(world)
     world = fromJSON(save.world)
     s = structuredClone(save.data)
     cells.forEach((id, i) => {
@@ -174,6 +174,6 @@ export function createSim() {
       canUndo: !!s.undo.length, canRedo: !!s.redo.length }
   }
   return { step, frame, hasSave: () => !!saved, events: () => cues, state: () => structuredClone({ ...s, ...frame() }),
-    dispose: () => destroyWorld(world) }
+    dispose: () => disposeWorld(world) }
 }
 export type Frame = ReturnType<ReturnType<typeof createSim>['frame']>

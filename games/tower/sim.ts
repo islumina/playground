@@ -1,5 +1,5 @@
 import {
-  addComponent, createEntity, createWorld, defineObjectComponent, defineQuery, destroyWorld,
+  addComponent, createEntity, createWorld, defineObjectComponent, defineQuery, disposeWorld,
   forEachEntityIndexed, getWorldSize, resetWorld, type EntityId
 } from 'aiecsjs'
 import { withCommandBuffer } from 'aiecsjs/commands'
@@ -318,10 +318,10 @@ export function createSim(crowd = false, audit?: Audit) {
     step, state, status, phase, events: () => cues.splice(0), size: () => getWorldSize(world),
     roundTrip() {
       const restored = deserializeWorld(serializeWorld(world))
-      destroyWorld(world)
+      disposeWorld(world)
       world = restored
     },
-    dispose() { tree.dispose(); destroyWorld(world); machine.dispose() },
+    dispose() { tree.dispose(); disposeWorld(world); machine.dispose() },
   }
 }
 export type State = ReturnType<ReturnType<typeof createSim>['state']>
