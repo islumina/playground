@@ -9,7 +9,7 @@
 <header>
   <a href={home} target="_top">‹ {t('Games','遊戲')}</a>
   <h1>{title}</h1>
-  <button aria-label={t('Mute','靜音')} aria-pressed={muted} onclick={toggle}>{muted ? t('Sound off','聲音關') : t('Sound on','聲音開')}</button>
+  <button onclick={toggle}>{muted ? t('Sound off','聲音關') : t('Sound on','聲音開')}</button>
 </header>
 {@render children()}
 

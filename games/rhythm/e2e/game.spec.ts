@@ -199,7 +199,7 @@ test('real playback, five pauses and keyboard performance', async ({ page }) => 
     const initial = last
     let maxJump = 0, backwards = 0, drift = 0, elapsed = 0, i = 0
     let peakDrift = 0, ahead = 0, behind = 0, endedEarly = 0, older = 0, recent = 0, deviceError = 0, longestFrame = 0, seen = start
-    const mute = document.querySelector<HTMLButtonElement>('[aria-label="Mute"]')!
+    const mute = document.querySelector<HTMLButtonElement>('header button')!
     const volume = document.querySelector<HTMLInputElement>('input[type=range]')!
     let muted = false
     while (window.__lab!.phase === 'playing') {

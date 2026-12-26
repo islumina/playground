@@ -162,7 +162,7 @@
   button:disabled { opacity:.5 }
   nav button { width:24%; font-size:23px; min-height:64px }
   nav button:last-child { flex:1; background:#23726f }
-  kbd { font-size:13px; opacity:.8 }
+  kbd { font-size:13px }
   .scene { position:relative; overflow:hidden; border-radius:18px; outline:2px solid #514471 }
   canvas { display:block; width:100%; aspect-ratio:8/5 }
   article { position:absolute; top:10%; left:50%; transform:translateX(-50%); text-align:center;
