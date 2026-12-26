@@ -1,6 +1,7 @@
 import { createPool } from 'aipooljs'
 import { Graphics, type Application } from 'pixi.js'
 import { perspective } from '../../src/core/perspective'
+import { still } from '../../src/ui/still'
 import { beat, charts } from './chart'
 import type { State } from './sim'
 
@@ -111,7 +112,7 @@ function pulse(g: Graphics, now: number, state: State) {
     if (Math.abs(p.y-line) > 27) {
       g.rect(p.x-200*p.k, p.y, 400*p.k, 2*p.k).fill({ color: paper, alpha: i % 4 ? .16 : .38 })
     }
-    for (const x of [-22, 422]) strip(g, at(x, ms), at(x, ms+180), 8).fill(paper)
+    if (!still) for (const x of [-22, 422]) strip(g, at(x, ms), at(x, ms+180), 8).fill(paper)
   }
   state.lanes.forEach(({ pressed }, i) => {
     if (!pressed) return

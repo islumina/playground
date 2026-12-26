@@ -80,6 +80,17 @@ for (const game of games) {
   })
 }
 
+for (const game of games) {
+  test(`${game.id} opens when the browser blocks site data`, async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Blocked', 'SecurityError') } })
+    })
+    await page.goto(address(game, 'zh'))
+    await expect.poll(() => state(page), { timeout: 30_000 }).not.toMatch(/^loading/)
+    await expect(page.locator('canvas')).toHaveCount(1)
+  })
+}
+
 test('manifests, icons and the sitemap load', async ({ request }) => {
   for (const base of ['/', '/en/']) {
     const response = await request.get(base + 'manifest.webmanifest')

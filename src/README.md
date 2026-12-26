@@ -19,7 +19,8 @@ takes title, muted, toggle and children.
   testMode from core/lab to suppress live clocks.
 - Import stage, sound and sparks from #platform. See platform/types.ts.
   Await stage.app before drawing. The ticker starts stopped, so call
-  app.render() explicitly. Dispose sparks before the stage.
+  app.render() explicitly. A stage of your own must import pixi.js/unsafe-eval,
+  or the site's Content-Security-Policy stops it. Dispose sparks before the stage.
 - A clip is an array of notes. Times are seconds, frequency and glide are
   start and end Hz, harmonics are amplitudes starting at the fundamental.
   Check load().failed. Use one sound controller per page because Howler
@@ -29,6 +30,11 @@ takes title, muted, toggle and children.
 
 `?lang=zh` or `?lang=en` picks the language, otherwise the browser's language does. Write visible
 text as `t(english, chinese)` from ui/locale. State, hashes and events never hold translated text.
+
+## Motion
+
+`still` from ui/still is true when the player asked the system for less motion. Skip decoration
+then: bobbing, blinking, dust, parallax. Keep what the player must see move.
 
 ## Input
 

@@ -225,8 +225,9 @@
     :global(body) { width:96% }
     main { display:grid; grid-template-columns:1fr min(62vw,calc((var(--room) - 50px)*1.6)) 1fr; gap:0 10px }
     section,.screen { grid-column:2 }
-    section { padding:5px 12px; font-size:16px }
-    small { font-size:10px }
+    /* The canvas leaves exactly this much, whatever the height of the font. */
+    section { height:50px; box-sizing:border-box; padding:5px 12px; font-size:16px; line-height:1.15 }
+    small { font-size:10px; line-height:14px }
     canvas { aspect-ratio:8/5 }
     nav { display:contents }
     nav button { grid-row:1/3; height:42%; align-self:start; padding:4px }

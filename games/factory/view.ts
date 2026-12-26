@@ -2,6 +2,7 @@ import { Sprite, type Application, type Texture } from 'pixi.js'
 import { createPool } from 'aipooljs'
 import { createSpriteAnimator } from 'aispritejs'
 import schema from 'aispritejs/schema'
+import { still } from '../../src/ui/still'
 import { building, good, paint, sea, tile } from './art'
 import { width, height, depth, project, rx, ry, rise } from './geometry'
 import { levels, type Good } from './levels'
@@ -82,8 +83,9 @@ export function createView(app: Application, crowd: boolean) {
       })
     }
     waves.forEach((w,i)=>{
-      w.x = i*113%width + 9*Math.sin(time/24+i)
-      w.alpha = .4+.3*Math.cos(time/16+i)
+      const sway = still ? 0 : time
+      w.x = i*113%width + 9*Math.sin(sway/24+i)
+      w.alpha = .4+.3*Math.cos(sway/16+i)
     })
     cursor.visible = focus>=0
     if (focus>=0) cursor.position.set(pos(focus).x-90,pos(focus).y-55)

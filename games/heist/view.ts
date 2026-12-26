@@ -5,6 +5,7 @@ import { animator } from './animation'
 import { atlas } from './art'
 import { depth, project, scenery } from './geometry'
 import { delta, levels, ray, reach, sight, spatial, spread, type Level } from './levels'
+import { still } from '../../src/ui/still'
 import { loose, type Actor, type State } from './sim'
 
 const looseMail=defineQuery([loose])
@@ -84,7 +85,7 @@ export function createView(app:Application, world:World) {
     gate.alpha=s.letters.every(l=>l.held)?1:.55
     for (const l of s.letters) if (!l.held) {
       const pos=project(l.p), sprite=mail.get(l.id)!
-      sprite.position.set(pos.x,pos.y+Math.sin(s.tick*.07)*3)
+      sprite.position.set(pos.x,pos.y+(still?0:Math.sin(s.tick*.07)*3))
       sprite.zIndex=depth(l.p)
       fx.circle(pos.x,pos.y-46,3).fill(0xffda7e)
     }

@@ -3,6 +3,7 @@ import { createPool } from 'aipooljs'
 import { atlas, sky } from './art'
 import { bend, levels } from './levels'
 import { distance, farFirst, track } from './road'
+import { still } from '../../src/ui/still'
 import { brake, halfCar, left, right, type State } from './sim'
 
 type Camera = ReturnType<ReturnType<typeof track>>
@@ -95,8 +96,8 @@ export function createView(app: Application) {
     }
     for (const car of s.cars) {
       const tex = [s.keys&brake ? art.braking : art.player,art.blue,art.lime,art.gold][car.id] ?? art.traffic
-      const lean = car.id ? 0 : ((s.keys&right ? 1:0)-(s.keys&left ? 1:0))*.085
-      items.push({ ...position(car,old),tex,width,alpha:!car.id && s.stun && s.stun%12<5 ? .56:1,lean })
+      const lean = car.id || still ? 0 : ((s.keys&right ? 1:0)-(s.keys&left ? 1:0))*.085
+      items.push({ ...position(car,old),tex,width,alpha:!car.id && s.stun && (still || s.stun%12<5) ? .56:1,lean })
     }
     for (const item of items.sort(farFirst)) {
       if (!camera.visible(item.z)) continue
@@ -106,7 +107,7 @@ export function createView(app: Application) {
       put(art.shade,p.x+w*.11,p.y+w*.17,w*1.26,opacity)
       put(item.tex,p.x,p.y,w,opacity,item.lean)
     }
-    if ((Math.abs(x)>1000 || s.stun>38) && s.cars[0]!.speed) {
+    if (!still && (Math.abs(x)>1000 || s.stun>38) && s.cars[0]!.speed) {
       const p = camera.point(at,x)
       for (let i=0;i<16;i++) {
         const f = (s.tick+i*7)%24/24

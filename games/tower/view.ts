@@ -1,6 +1,7 @@
 import { Container, Graphics, Sprite, type Application } from 'pixi.js'
 import { createPool } from 'aipooljs'
 import { createSpriteAnimator } from 'aispritejs'
+import { still } from '../../src/ui/still'
 import { guns, levels, type State } from './sim'
 import { atlas, cream, gold, ink, terrain } from './art'
 
@@ -117,9 +118,10 @@ export function createView(app: ViewApp, crowd = false) {
     })
     for (const b of s.blasts) {
       const t = (s.time - b.at + alpha) / 8
+      const size = still ? 1 : t
       const { x, y } = project(b)
-      bases.context.save().scale(1, .8).translate(x, y).star(0, 0, 12, 85 * t, 55 * t).fill({ color: gold, alpha: 1 - t })
-        .circle(0, 0, 85 * t).stroke({ width: 7, color: cream, alpha: 1 - t }).restore()
+      bases.context.save().scale(1, .8).translate(x, y).star(0, 0, 12, 85 * size, 55 * size).fill({ color: gold, alpha: 1 - t })
+        .circle(0, 0, 85 * size).stroke({ width: 7, color: cream, alpha: 1 - t }).restore()
     }
     walk.reset()
     walk.update((s.time % 6) * 50)

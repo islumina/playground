@@ -3,7 +3,7 @@ import { zh } from './locale'
 
 export function mountPage(App: Component) {
   let page: ReturnType<typeof mount> | undefined
-  if (zh) document.documentElement.lang = 'zh-Hant-TW'
+  document.documentElement.lang = zh ? 'zh-Hant-TW' : 'en'
   function show() {
     page ??= mount(App, { target: document.body })
   }

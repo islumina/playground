@@ -2,6 +2,7 @@ import { Container, Graphics, type Sprite, type Renderer } from 'pixi.js'
 import { perspective } from '../../src/core/perspective'
 import { sheet } from './actors'
 import { height, levels, tile, width } from './levels'
+import { still } from '../../src/ui/still'
 import { bug, camera, ferryX, physics, type State } from './sim'
 
 const gold = 0xffdb58, paper = 0xfff3cc, jade = 0x59f5ce, ink = 0x211c40, coral = 0xff405c
@@ -18,6 +19,7 @@ function scenery(stage: Container) {
   return {
     reeds,
     scroll(offset: number) {
+      if (still) return
       sky.x = -offset*.025
       clouds.x = -offset*.075
       peaks.x = -offset*.14
@@ -208,7 +210,7 @@ export function createView(app: { stage: Container, renderer: Pick<Renderer, 'ge
       hare.sprite.position.set(mix(a.x,b.x),mix(a.y,b.y))
       hare.sprite.scale.x = b.facing
       terrain(back,front,l,-world.x,boat,hare.sprite)
-      scene.reeds.visible = hare.sprite.y < 286
+      scene.reeds.visible = !still && hare.sprite.y < 286
       shadow(shade.clear(),l,boat,hare.sprite.x,hare.sprite.y)
       l.bugs.forEach((_,i) => {
         const sprite = bugs[i]!.sprite, enemy = bug(l,i,b)

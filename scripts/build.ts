@@ -36,7 +36,8 @@ for (const folder of built) {
   const file = resolve('dist', folder, 'index.html')
   const html = readFileSync(file, 'utf8')
   if (!/<title>.*<\/title>/.test(html)) throw Error(`${folder}: index.html has no title`)
-  writeFileSync(file, html.replace(/<title>.*<\/title>/, () => [
+  // The title and description start in Chinese. The page sets its own language when it runs.
+  writeFileSync(file, html.replace('<html lang="en">', '<html lang="zh-Hant-TW">').replace(/<title>.*<\/title>/, () => [
     `<title>${name} | Islumina</title>`,
     `<meta name="description" content="${summary.zh} ${summary.en}">`,
     `<link rel="canonical" href="${site}/${folder}/">`,

@@ -1,4 +1,5 @@
 import { Container, Graphics, type Application } from 'pixi.js'
+import { still } from '../../src/ui/still'
 import { levels, type Level } from './levels'
 import type { Direction, State } from './sim'
 
@@ -169,7 +170,7 @@ export function createView(app: Pick<Application, 'stage' | 'render'>, manual: b
   }
   return {
     show(state: State) {
-      if (manual || !current || (!frame && (current.phase === 'title' || current.level !== state.level))) {
+      if (manual || still || !current || (!frame && (current.phase === 'title' || current.level !== state.level))) {
         current = state
         draw(state)
         return

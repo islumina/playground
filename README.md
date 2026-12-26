@@ -17,7 +17,7 @@ Browser games made with the [Islumina](https://islumina.org) packages, at [playg
 | Dice 擲骰 | `games/dice` |
 | Wood Kiln 柴窯, Orchard 果園, Snow Fox 雪狐 | `games/slots` |
 
-Dice and the slot games use virtual points only. They have no cash value and nothing can be bought. Their return is 99%, worked out in `games/slots/math` and `games/dice/rules.ts`.
+Dice and the slot games use virtual points only. They have no cash value and nothing can be bought. The slot games return 99%, worked out in `games/slots/math`. Dice returns 98.28% to 99%, depending on the line, because its pays round down to 0.01 (`games/dice/rules.ts`).
 
 Each folder under `games/` builds on its own. `src/` holds what they share: input, audio, stage, language and replay. `site/` holds the list page.
 
