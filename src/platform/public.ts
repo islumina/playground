@@ -1,6 +1,7 @@
 import { createAudio, type Sound } from 'aiaudiojs'
 import { createPool } from 'aipooljs'
 import { Howler } from 'howler'
+import 'pixi.js/unsafe-eval'
 import { Application, Graphics } from 'pixi.js'
 import type { Clip, Platform } from './types'
 import { synthWav } from './synth'
