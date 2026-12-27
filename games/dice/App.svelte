@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createInput } from '../../src/input'
+  import { bindings } from './controls'
   import { createLoop } from 'aiecsjs/loop'
   import { hash } from '../../src/core/hash'
   import { testMode } from '../../src/core/lab'
@@ -51,26 +53,17 @@
     covered()
     dispatch({ type: 'roll', side, line, stake })
   }
-  function key(event: KeyboardEvent) {
-    if (event.altKey || event.ctrlKey || event.metaKey) return
-    const step = event.shiftKey ? 10 : 1
-    switch (event.key) {
-      case ' ': case 'Enter':
-        if (event.target instanceof HTMLButtonElement && !event.target.matches('.roll')) return
-        if (!event.repeat) act()
-        break
-      case 'ArrowLeft': if (phase !== 'rolling') aim(line - step); break
-      case 'ArrowRight': if (phase !== 'rolling') aim(line + step); break
-      case 'ArrowUp': if (phase !== 'rolling') wager(1); break
-      case 'ArrowDown': if (phase !== 'rolling') wager(-1); break
-      case 'f': case 'F': flip(); break
-      case 'm': case 'M': mute(); break
-      default: return
-    }
-    event.preventDefault()
-  }
-
   function initialise(canvas: HTMLCanvasElement) {
+    const input = createInput({ ...bindings, change(action,down) {
+      if (!down) return
+      if (action === 'mute') mute()
+      else if (action === 'roll') act()
+      else if (phase !== 'rolling') {
+        if (action === 'swap') flip()
+        else if (action === 'up' || action === 'down') wager(action === 'up' ? 1 : -1)
+        else aim(line + {left:-1,right:1,less:-10,more:10}[action])
+      }
+    } })
     const stage = createStage(canvas, { width: innerWidth, height: innerHeight, background: 0x120c09 })
     const sim = createSim(seed)
     const sound = createSound({ storageKey: 'dice.muted', clips: {
@@ -155,6 +148,7 @@
       console.error(error)
     })
     return () => {
+      input.dispose()
       disposed = true
       dispatch = () => {}
       delete window.__lab
@@ -168,7 +162,6 @@
   }
 </script>
 
-<svelte:window onkeydown={key} />
 <canvas {@attach initialise} aria-label={t('Dice tray','骰盤')}></canvas>
 <main class={{ ready: table }}>
   <header>

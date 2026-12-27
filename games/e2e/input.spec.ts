@@ -424,3 +424,92 @@ test('rhythm pad scores the first note',async ({page}) => {
   await pad([[14,13,2,1][first.lane]!])
   expect(await page.evaluate(() => window.__lab!.events)).toContain('perfect')
 })
+
+async function swipePicture(page:Page, selector:string) {
+  const touch = await touchScreen(page)
+  const box = (await page.locator(selector).boundingBox())!
+  const x = box.x+box.width/2, y = box.y+box.height/2
+  await touch('touchStart',{x,y})
+  await touch('touchMove',{x,y:y-60})
+  await touch('touchMove',{x,y:y+60})
+  await touch('touchEnd')
+}
+
+for (const game of ['kite','skip','weather','fireflies','dice']) test(game+' ignores a swipe and plays one pad round',async ({page}) => {
+  const pad = await installPad(page)
+  await visit(page,game,'test=1&seed=42')
+  const before = await state(page)
+  await swipePicture(page,game === 'dice' ? '.tray' : '.stage')
+  expect(await state(page)).toEqual(before)
+  const press = async (button:number) => { await pad([button]); await pad([]) }
+  if (game === 'dice') {
+    for (const button of [14,4,13,2]) await press(button)
+  } else {
+    await press(12)
+    if (game !== 'kite') await press(15)
+    if (game === 'fireflies') await press(2)
+  }
+  await press(0)
+  expect(await state(page)).toMatchObject(game === 'dice'
+    ? {phase:'rolling',last:{side:'under',line:61,stake:10}}
+    : {phase:'playing',stake:25})
+  if (game === 'kite') await step(page,Array(10).fill({type:'tick'}))
+  if (game === 'skip') expect(await state(page)).toMatchObject({last:{target:250}})
+  if (game === 'weather') expect(await state(page)).toMatchObject({last:{pick:1}})
+  if (game === 'fireflies') expect(await state(page)).toMatchObject({last:{picks:expect.arrayContaining([0])}})
+  await pad([9])
+  await pad([9])
+  expect(await state(page)).toMatchObject({phase:'ready',round:1})
+})
+
+test('tide swipes only during play, once per touch',async ({page}) => {
+  const press = await play(page,'tide')
+  await swipePicture(page,'.stage')
+  await expect(page.locator('.stake span')).toHaveText('10')
+  await press(9)
+  await swipePicture(page,'.stage')
+  expect(await state(page)).toMatchObject({stake:10,last:{cards:[expect.any(Number),expect.any(Number)]}})
+  await expect(page.locator('.stake span')).toHaveText('10')
+})
+
+test('tide pad deals, guesses and settles',async ({page}) => {
+  const press = await play(page,'tide')
+  await press(0,12)
+  expect(await state(page)).toMatchObject({round:1,last:{cards:[expect.any(Number),expect.any(Number)]}})
+  if (await page.evaluate(() => window.__lab!.phase === 'playing')) await press(9)
+  expect(await state(page)).toMatchObject({phase:'ready',round:1})
+})
+
+for (const [index,name] of ['kiln','orchard','fox'].entries()) test(name+' ignores a swipe and spins once on the pad',async ({page}) => {
+  const pad = await installPad(page)
+  await page.goto('/games/slots/?test=1&lang=en')
+  const spin = page.locator('.spin')
+  await expect(spin).toBeEnabled({timeout:30000})
+  if (index) {
+    await pad([index === 1 ? 5 : 4])
+    await pad([])
+    await expect(page.locator('.tab').nth(index)).toHaveAttribute('aria-pressed','true')
+    await expect(spin).toBeEnabled({timeout:30000})
+  }
+  const rounds = () => page.evaluate(name => Reflect.get(window,'__slots').store.save.rounds[name] ?? 0,name)
+  await swipePicture(page,'.table')
+  expect(await rounds()).toBe(0)
+  await page.locator('.tools button').first().click()
+  await expect(page.locator('dialog')).toBeVisible()
+  await pad([1])
+  await expect(page.locator('dialog')).toBeHidden()
+  await pad([12])
+  await expect(page.locator('.bet b')).toHaveText('200')
+  await pad([0])
+  await expect(spin).toHaveClass(/busy/)
+  await page.evaluate(async () => {
+    const {session} = Reflect.get(window,'__slots')
+    for (let i=0;i<4000 && session.phase()==='playing';i++) {
+      session.step(200)
+      await new Promise(done => setTimeout(done,0))
+    }
+  })
+  await pad([0])
+  await expect(spin).not.toHaveClass(/busy/)
+  expect(await rounds()).toBe(1)
+})

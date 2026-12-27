@@ -23,6 +23,7 @@
   import type { Snippet } from 'svelte'
   import { hash } from '../core/hash'
   import { testMode } from '../core/lab'
+  import { bindings } from './controls'
   import { createInput } from '../input'
   import { createSound, createStage } from '../platform/public'
   import type { Clip } from '../platform/types'
@@ -127,17 +128,19 @@
       },
       onRender: () => view!.draw(),
     })
-    dispatch = input => {
+    dispatch = command => {
       if (!lab.ready || !view) return
-      sim.step(input)
+      sim.step(command)
       const cues = sim.events()
       if (!cues.length) return
       const cue = cues[0]!
       events.push(cue)
       table = sim.state()
       view.show(table, cue)
+      if (turns && cue === 'play') detach = input.area(area)
       if (cue === 'refill') { history = []; level = 2 }
       if (['win', 'lose', 'broke'].includes(cue)) {
+        detach?.()
         history = [{ round: table.round, text: mark(table.last!), won: table.payout > 0 }, ...history].slice(0, 6)
         covered()
       }
@@ -152,11 +155,10 @@
       else if (testMode) view.draw()
       else loop.start()
     }
+    let detach: (() => void) | undefined
     const held = new Map<string, boolean>()
     const input = createInput({
-      keys: { Space: 'go', Enter: 'go', NumpadEnter: 'go', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyF: 'swap', KeyM: 'mute' },
-      pad: { south: 'go', up: 'up', down: 'down', left: 'left', right: 'right', west: 'swap', north: 'swap', select: 'mute', start: 'go' },
-      repeat: ['up', 'down', 'left', 'right'],
+      ...bindings,
       change(action, down) {
         const again = held.has(action)
         // A held key may run through the stakes, but it never guesses, and a guess never becomes a stake.

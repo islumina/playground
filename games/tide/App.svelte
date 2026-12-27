@@ -51,7 +51,7 @@
       <li>{t('Say whether the next slip will be higher or lower. Each right guess raises what you hold. Take it whenever you like; one wrong guess loses it.', '猜下一張會更高還是更低。每猜對一次，手上的倍數就往上加。隨時可以收下，猜錯一次就全沒了。')}</li>
       <li>{t('There are 13 marks, all equally likely every time. The same mark counts as right, except below 1 and above 13, where it would always be.', '一共 13 種潮位，每次出現的機率都一樣。開出一樣的也算對，只有 1 猜更高、13 猜更低時不算。')}</li>
       <li>{t(`The multiplier is 0.99 ÷ the chance of all your guesses together, so each round returns 98% to 99%. A round has at most ${most} guesses, and none that would pass 1000×.`, `倍數是 0.99 ÷ 這一串全部猜對的機率，所以平均拿回 98% 到 99%。一局最多猜 ${most} 次，會超過 1000 倍的那一邊不能選。`)}</li>
-      <li>{t('Up is higher, down is lower, Space or Ⓐ deals and takes. Between rounds, up and down change the stake.', '上鍵猜更高、下鍵猜更低，空白鍵或手把 A 發牌和收下。還沒發牌時，上下鍵改下注。')}</li>
+      <li>{t('Swipe or press ↑ for higher, ↓ for lower, Space or Ⓐ deals and takes. Between rounds, up and down change the stake.', '滑動或按方向鍵，上猜更高、下猜更低，空白鍵或手把 A 發牌和收下。還沒發牌時，上下鍵改下注。')}</li>
     </ul>
   {/snippet}
 </Table>

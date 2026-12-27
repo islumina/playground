@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createInput } from '../../../../src/input'
+  import { bindings } from '../../controls'
   import { onMount } from 'svelte'
   import { bets, browserStorage, createStore, key as saved, type Past } from '../core/store.ts'
   import { lang, number, text } from '../core/text.ts'
@@ -119,20 +121,18 @@
     void session?.replay(round, stake, seed)
   }
 
-  function key(event: KeyboardEvent) {
-    if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return
-    if (event.key === 'Escape') info = false
-    else if (info) return
-    else if (event.key === ' ' || event.key === 'Enter') {
-      if ((event.target as Element | null)?.closest('button:not(.spin)')) return
-      event.preventDefault()
-      void spin()
-    } else if (event.key === 'ArrowUp') change(1)
-    else if (event.key === 'ArrowDown') change(-1)
-    else if (/^[1-9]$/.test(event.key)) { const name = names[Number(event.key) - 1]; if (name) void choose(name) }
-  }
+  function mute() { muted = !muted; sound.setMuted(muted) }
 
   onMount(() => {
+    const input = createInput({ ...bindings, change(action,down) {
+      if (!down || info) return
+      if (action === 'spin') void spin()
+      else if (action === 'mute') mute()
+      else if (action === 'up' || action === 'down') change(action === 'up' ? 1 : -1)
+      else if (action === 'previous' || action === 'next')
+        void choose(names[(names.indexOf(current) + (action === 'next' ? 1 : -1) + names.length) % names.length]!)
+      else void choose(action)
+    } })
     const stage = createStage(canvas, all[first]!.theme.background)
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches
     const observer = new ResizeObserver(measure)
@@ -152,11 +152,11 @@
       await session.load(first)
       measure()
     }).catch((error: unknown) => { console.error(error); if (!session) failed = true })
-    return () => { gone = true; observer.disconnect(); session?.dispose(); sound.dispose(); stage.dispose() }
+    return () => { gone = true; input.dispose(); observer.disconnect(); session?.dispose(); sound.dispose(); stage.dispose() }
   })
 </script>
 
-<svelte:window onkeydown={key} onstorage={elsewhere} />
+<svelte:window onstorage={elsewhere} />
 
 <main style:--ink={game.theme.ink} style:--accent={game.theme.accent} style:--on={game.theme.onAccent}
   onpointermove={e => session?.look(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1)}>
@@ -174,7 +174,7 @@
     <button aria-label={text.info} disabled={phase !== 'idle'} onclick={() => { info = true }}>
       <svg viewBox="0 0 24 24"><path d="M12 10.5v6.5M12 6.8v.4" /><circle cx="12" cy="12" r="9.2" /></svg>
     </button>
-    <button aria-label={text.sound} aria-pressed={!muted} onclick={() => { muted = !muted; sound.setMuted(muted) }}>
+    <button aria-label={text.sound} aria-pressed={!muted} onclick={mute}>
       <svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" />{#if muted}<path d="M16 9.5l5 5M21 9.5l-5 5" />{:else}<path d="M15.5 9a4.5 4.5 0 010 6M18 6.5a8 8 0 010 11" />{/if}</svg>
     </button>
   </div>
