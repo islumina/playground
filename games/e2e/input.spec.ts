@@ -1,3 +1,5 @@
+import { plots, tests } from '../mining/rules'
+import type { State as Bench } from '../dicesmith/sim'
 import { song } from '../rhythm/chart'
 import { expect, test, type Page } from '@playwright/test'
 import { state, step, open as visit } from './page'
@@ -512,4 +514,52 @@ for (const [index,name] of ['kiln','orchard','fox'].entries()) test(name+' ignor
   await pad([0])
   await expect(spin).not.toHaveClass(/busy/)
   expect(await rounds()).toBe(1)
+})
+
+test('mining pad moves to a neighbour, digs, sells and builds',async ({page}) => {
+  const press = await play(page,'mining')
+  const initial = tests(42)[0]!, from = plots[initial]!
+  const right = plots.some(p => p.r === from.r && p.q === from.q+1)
+  const beside = plots.findIndex(p => p.r === from.r && p.q === from.q+(right?1:-1))
+  await press(right?15:14,0,9,0,1,right?14:15,2)
+  expect(await state(page)).toMatchObject({phase:'open',day:1,ore:0,rigs:[beside,initial]})
+  await press(3)
+  expect(await page.evaluate(() => window.__lab!.events)).toEqual(expect.arrayContaining(['build','dig','dawn','sell']))
+})
+
+test('dicesmith pad throws, follows a hint to a fair set and starts the next',async ({page}) => {
+  const press = await play(page,'dicesmith')
+  await press(9)
+  expect((await state<Bench>(page)).thrown).toHaveLength(2)
+  await press(3,15)
+  const {owners,hint} = await state<Bench>(page)
+  let row = 0, col = 0
+  for (const n of hint!) {
+    const die = owners[n-1]!, at = owners.slice(0,n-1).filter(owner => owner === die).length
+    if (row !== die) await press(die ? 13 : 12)
+    row = die
+    while (col !== at) { await press(at>col ? 15 : 14); col += Math.sign(at-col) }
+    await press(0)
+  }
+  expect(await state(page)).toMatchObject({phase:'fair',trail:[hint]})
+  await press(0)
+  expect(await state(page)).toMatchObject({phase:'numbering',round:1})
+})
+
+test('mining and dicesmith pick by touch',async ({page}) => {
+  const touch = await touchScreen(page)
+  await page.setViewportSize({width:390,height:844})
+  await visit(page,'mining')
+  await touch('touchStart',{x:126,y:232})
+  await touch('touchEnd')
+  await page.locator('.go').click()
+  expect(await state(page)).toMatchObject({rigs:[0]})
+  await page.setViewportSize({width:1280,height:800})
+  await visit(page,'dicesmith')
+  const box = (await page.locator('.bench').boundingBox())!
+  for (const dy of [-70,90]) {
+    await touch('touchStart',{x:box.x+box.width/2,y:box.y+box.height/2+dy})
+    await touch('touchEnd')
+  }
+  expect((await state<Bench>(page)).trail).toHaveLength(1)
 })

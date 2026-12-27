@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createInput } from '../../src/input'
+  import { bindings } from './controls'
   import { createLoop } from 'aiecsjs/loop'
   import { hash } from '../../src/core/hash'
   import { testMode } from '../../src/core/lab'
@@ -47,38 +49,10 @@
   }
   let dispatch: (input: Input) => void = () => {}
   let mute = () => {}
-  let point = (_x: number, _y: number) => {}
 
   const next = () => phase === 'digging' ? dispatch({ type: 'dawn' })
     : phase === 'closed' ? dispatch({ type: 'again', seed: (mine!.seed + 1) >>> 0 })
     : phase === 'survey' ? dispatch({ type: 'build', plot }) : dispatch({ type: 'dig' })
-  function move(dq: number, dr: number) {
-    const from = plots[plot]!
-    const to = plots.findIndex(p => p.q === from.q + dq && p.r === from.r + dr)
-    if (to >= 0) select(to)
-  }
-  let select = (to: number) => { plot = to }
-  function key(event: KeyboardEvent) {
-    if (event.altKey || event.ctrlKey || event.metaKey || help.open) return
-    switch (event.key) {
-      case ' ': case 'Enter':
-        if (event.target instanceof HTMLButtonElement && !event.target.matches('.go')) return
-        if (!event.repeat) next()
-        break
-      case 'ArrowLeft': move(-1, 0); break
-      case 'ArrowRight': move(1, 0); break
-      // Rows are offset by half a plot, so up leans right and down leans left.
-      case 'ArrowUp': plots.some(p => p.q === plots[plot]!.q + 1 && p.r === plots[plot]!.r - 1) ? move(1, -1) : move(0, -1); break
-      case 'ArrowDown': plots.some(p => p.q === plots[plot]!.q - 1 && p.r === plots[plot]!.r + 1) ? move(-1, 1) : move(0, 1); break
-      case 'b': case 'B': dispatch({ type: 'build', plot }); break
-      case 's': case 'S': dispatch({ type: 'sell' }); break
-      case 'u': case 'U': dispatch({ type: 'forge' }); break
-      case 'm': case 'M': mute(); break
-      case '?': help.showModal(); break
-      default: return
-    }
-    event.preventDefault()
-  }
 
   function initialise(canvas: HTMLCanvasElement) {
     const stage = createStage(canvas, { width: innerWidth, height: innerHeight, background: 0x9c7655 })
@@ -111,8 +85,31 @@
       onRender: () => view!.draw(),
     })
     const paint = () => { if (mine) view?.show(mine, mine.phase === 'closed' ? -1 : plot) }
-    select = to => { plot = to; paint() }
-    point = (x, y) => { const to = view?.hit(x, y) ?? -1; if (to >= 0) select(to) }
+    function move(dq: number, dr: number) {
+      const from = plots[plot]!
+      const to = plots.findIndex(p => p.q === from.q + dq && p.r === from.r + dr)
+      if (to >= 0) select(to)
+    }
+    const select = (to:number) => { plot = to; paint() }
+    const controls = createInput({ ...bindings, change(action,down,point) {
+      if (!down || !mine) return
+      if (point) {
+        const to = view?.hit(point.x,point.y) ?? -1
+        if (to >= 0) select(to)
+      } else if (action === 'next') next()
+      else if (action === 'mute') mute()
+      else if (action === 'help') help.showModal()
+      else if (phase === 'closed') return
+      else if (action === 'build') dispatch({ type:'build', plot })
+      else if (action === 'sell' || action === 'forge') dispatch({ type:action })
+      else if (action === 'left' || action === 'right') move(action === 'left' ? -1 : 1, 0)
+      else if (action === 'up' || action === 'down') {
+        // Rows are offset by half a plot, so up leans right and down leans left.
+        const dr = action === 'up' ? -1 : 1, from = plots[plot]!
+        move(plots.some(p => p.q === from.q - dr && p.r === from.r + dr) ? -dr : 0, dr)
+      }
+    } })
+    controls.area(canvas)
     dispatch = input => {
       if (!lab.ready || !view) return
       sim.step(input)
@@ -167,6 +164,7 @@
       console.error(error)
     })
     return () => {
+      controls.dispose()
       disposed = true
       dispatch = () => {}
       delete window.__lab
@@ -180,8 +178,7 @@
   }
 </script>
 
-<svelte:window onkeydown={key} />
-<canvas {@attach initialise} aria-label={t('Mining field','礦場')} onpointerdown={event => point(event.clientX, event.clientY)}></canvas>
+<canvas {@attach initialise} aria-label={t('Mining field','礦場')}></canvas>
 <main class={{ ready: mine }}>
   <header>
     <Back />

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createInput } from '../../src/input'
+  import { bindings } from './controls'
   import { createLoop } from 'aiecsjs/loop'
   import { hash } from '../../src/core/hash'
   import { testMode } from '../../src/core/lab'
@@ -38,46 +40,7 @@
 
   let dispatch: (input: Input) => void = () => {}
   let mute = () => {}
-  let point = (_x: number, _y: number) => {}
-  let paint = () => {}
-  let columns = () => 6
-
-  function choose(number: number) {
-    if (!bench || even) return
-    if (picked < 0 || bench.owners[picked - 1] === bench.owners[number - 1]) {
-      picked = picked === number ? -1 : number
-      paint()
-    } else dispatch({ type: 'swap', a: picked, b: number })
-  }
   const next = () => dispatch({ type: even ? 'next' : 'throw' })
-  function key(event: KeyboardEvent) {
-    if (!bench || event.altKey || event.ctrlKey || event.metaKey || help.open) return
-    const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key]
-    if (step) {
-      const rows = hands(bench.owners, modes[bench.mode].dice)
-      if (focus < 0) focus = rows[0]![0]!
-      else {
-        const die = bench.owners[focus - 1]!, place = rows[die]!.indexOf(focus), wide = columns()
-        const across = place % wide + step[0]!, down = die * 6 / wide + Math.floor(place / wide) + step[1]!
-        if (across >= 0 && across < wide) focus = rows.flat()[down * wide + across] ?? focus
-      }
-      paint()
-    } else switch (event.key) {
-      case ' ': case 'Enter':
-        if (event.target instanceof HTMLButtonElement) return
-        if (!event.repeat) { if (even) next(); else if (focus > 0) choose(focus) }
-        break
-      case 'z': case 'Z': case 'Backspace': dispatch({ type: 'undo' }); break
-      case 'h': case 'H': dispatch({ type: 'hint' }); break
-      case 't': case 'T': dispatch({ type: 'throw' }); break
-      case 'm': case 'M': mute(); break
-      case 'Escape': picked = -1; paint(); break
-      case '?': help.showModal(); break
-      default: return
-    }
-    event.preventDefault()
-  }
-
   function initialise(canvas: HTMLCanvasElement) {
     const stage = createStage(canvas, { width: innerWidth, height: innerHeight, background: 0x8a6a48 })
     const sim = createSim(seed, first)
@@ -98,14 +61,41 @@
       onUpdate(dt) { if (view!.advance(dt * 1000)) loop.stop() },
       onRender: () => view!.draw(),
     })
-    paint = () => { if (bench) view?.show(bench, picked, focus) }
-    columns = () => view?.columns ?? 6
-    point = (x, y) => {
-      const number = view?.hit(x, y) ?? -1
-      focus = -1
-      if (number > 0) choose(number)
-      else if (picked > 0) { picked = -1; paint() }
+    function choose(number: number) {
+      if (!bench || even) return
+      if (picked < 0 || bench.owners[picked - 1] === bench.owners[number - 1]) {
+        picked = picked === number ? -1 : number
+        paint()
+      } else dispatch({ type: 'swap', a: picked, b: number })
     }
+    const paint = () => { if (bench) view?.show(bench, picked, focus) }
+    const controls = createInput({ ...bindings, change(action,down,point) {
+      if (!down || !bench) return
+      if (point) {
+        const number = view?.hit(point.x,point.y) ?? -1
+        focus = -1
+        if (number > 0) choose(number)
+        else if (picked > 0) { picked = -1; paint() }
+        return
+      }
+      const steps: Record<string, number[]> = { left:[-1,0], right:[1,0], up:[0,-1], down:[0,1] }
+      const step = steps[action]
+      if (step) {
+        const rows = hands(bench.owners, modes[bench.mode].dice)
+        if (focus < 0) focus = rows[0]![0]!
+        else {
+          const die = bench.owners[focus - 1]!, place = rows[die]!.indexOf(focus), wide = view?.columns ?? 6
+          const across = place % wide + step[0]!, down = die * 6 / wide + Math.floor(place / wide) + step[1]!
+          if (across >= 0 && across < wide) focus = rows.flat()[down * wide + across] ?? focus
+        }
+        paint()
+      } else if (action === 'pick') { if (even) next(); else if (focus > 0) choose(focus) }
+      else if (action === 'release') { picked = -1; paint() }
+      else if (action === 'mute') mute()
+      else if (action === 'help') help.showModal()
+      else if (action === 'throw' || action === 'hint' || action === 'undo') dispatch({ type:action })
+    } })
+    controls.area(canvas)
     dispatch = input => {
       if (!lab.ready || !view) return
       const last = sim.state().trail.at(-1)
@@ -155,6 +145,7 @@
       console.error(error)
     })
     return () => {
+      controls.dispose()
       disposed = true
       dispatch = () => {}
       delete window.__lab
@@ -168,8 +159,7 @@
   }
 </script>
 
-<svelte:window onkeydown={key} />
-<canvas {@attach initialise} aria-label={t('Bench','工作檯')} onpointerdown={event => point(event.clientX, event.clientY)}></canvas>
+<canvas {@attach initialise} aria-label={t('Bench','工作檯')}></canvas>
 <main class={{ ready: bench }}>
   <header>
     <Back />
