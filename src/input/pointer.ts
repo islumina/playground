@@ -77,7 +77,7 @@ export function pointer<A extends string>({ state, signal, dialog }:Source<A>, g
         if (x >= r.left + r.width/2) button = g.rightHalf
       }
       function moved(e:PointerEvent) {
-        return Math.hypot(e.clientX-x,e.clientY-y) >= settings.radius
+        return Math.hypot(e.clientX-x,e.clientY-y) >= settings.tap
       }
       function move(e:PointerEvent) {
         if (dialog()) return end(id)

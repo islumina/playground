@@ -64,7 +64,8 @@ share `table/controls.ts`. Mount one `createInput({ ...bindings, change })` from
 - Override individual defaults from `input/settings.ts` in `settings`.
   Dice opts into `keyboard.rangeArrows` so its Shift shortcuts work even
   with focus on the slider. Pad press/release thresholds are 0.5/0.35 and delay/interval are 400/100 ms.
-  Pointer swipe distance is 24 CSS px, radius 9 px and long press 380 ms.
+  Pointer swipe distance is 24 CSS px, drag radius 9 px and long press 380 ms.
+  A finger may slip 16 px and still tap.
 
 Use `change(action, down, point?)` for immediate commands. For continuous
 movement read `sample()` at the next tick that can accept a move. Its JSON

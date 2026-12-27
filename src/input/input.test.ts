@@ -855,6 +855,20 @@ test('drag radius, independent jump and return to centre', () => {
   input.dispose()
 })
 
+test('a thumb may slip 15 px and still tap, not 16', () => {
+  browser()
+  const change = vi.fn(), node = pointTarget()
+  const input = createInput({keys:{},pad:{},change,gestures:{tap:'open'}})
+  input.area(node.element)
+  for (const [id,x,taps] of [[1,15,1],[2,16,1]] as const) {
+    node.send('pointerdown',id)
+    node.send('pointermove',id,x)
+    node.send('pointerup',id,x)
+    expect(change.mock.calls.filter(([,down]) => down)).toHaveLength(taps)
+  }
+  input.dispose()
+})
+
 test('tap, hold and moving away and back', () => {
   browser()
   vi.useFakeTimers()
