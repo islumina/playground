@@ -1,3 +1,4 @@
+import { project as workshop, height, width } from '../factory/geometry'
 import { plots, tests } from '../mining/rules'
 import type { State as Bench } from '../dicesmith/sim'
 import { song } from '../rhythm/chart'
@@ -562,4 +563,40 @@ test('mining and dicesmith pick by touch',async ({page}) => {
     await touch('touchEnd')
   }
   expect((await state<Bench>(page)).trail).toHaveLength(1)
+})
+
+test('tower pad selects the nearest site, builds, upgrades and launches a wave',async ({page}) => {
+  const press = await play(page,'tower')
+  await press(0,15)
+  await expect(page.getByRole('button',{name:'Site 2'})).toHaveAttribute('aria-pressed','true')
+  await press(0,0,9)
+  expect(await state(page)).toMatchObject({phase:'wave',wave:1,gold:30})
+  await press(9)
+  await expect(page.locator('h2')).toHaveText('Paused')
+  await press(9,1)
+  expect(await state(page)).toMatchObject({phase:'wave',gold:97})
+  await page.keyboard.press('Numpad3')
+  await expect(page.getByRole('button',{name:'Site 3'})).toHaveAttribute('aria-pressed','true')
+})
+
+test('factory pad builds a working line and ships the first order',async ({page}) => {
+  const press = await play(page,'factory')
+  // The first selectable tile is 6. Build on 11, 12 and 13.
+  await press(0,15,13,0,15,5,0,2,3,15,4,0,9)
+  expect(await state(page)).toMatchObject({phase:'running'})
+  await step(page,Array(2000).fill('tick'))
+  expect(await state(page)).toMatchObject({phase:'clear',planks:3})
+  await press(9)
+  expect(await state(page)).toMatchObject({level:1,phase:'building'})
+})
+
+test('factory touch places the chosen tool on the tapped tile',async ({page}) => {
+  await visit(page,'factory','test=1')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Numpad2')
+  const touch = await touchScreen(page), box = (await page.locator('canvas').boundingBox())!
+  const p = workshop(12,0)
+  await touch('touchStart',{x:box.x+p.x*box.width/width,y:box.y+p.y*box.height/height})
+  await touch('touchEnd')
+  expect(await state(page)).toMatchObject({machines:expect.arrayContaining([expect.objectContaining({kind:'Saw'})])})
 })

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createInput } from '../../src/input'
+  import { bindings, nearest } from './controls'
   import { createSound, createStage } from '#platform'
   import { hash } from '../../src/core/hash'
   import { testMode } from '../../src/core/lab'
@@ -55,22 +57,24 @@
     }
     send(phase === 'building' ? 'start' : phase === 'defeat' || phase === 'victory' ? 'retry' : 'next')
   }
-  function key(e: KeyboardEvent) {
-    if (crowd || e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.target instanceof HTMLAnchorElement) return
-    const k = e.key.toLowerCase()
-    if (k === 'enter' && e.target instanceof HTMLButtonElement) return
-    if (k === 'enter' || k === 'w') advance()
-    else if (!playing) return
-    else if (/^[1-6]$/.test(k)) select(Number(k) - 1)
-    else if (k === ' ') paused = !paused
-    else if (k === 'x') speed = speed === 4 ? 1 : speed * 2
-    else if (k === 'u' || k === 's') send({ type: k === 'u' ? 'upgrade' : 'sell', pad: site })
-    else if (k === 'a' || k === 'c' || k === 'f') send({ type: 'build', pad: site, gun: k === 'a' ? 'arrow' : k === 'c' ? 'cannon' : 'frost' })
-    else return
-    e.preventDefault()
-  }
-
   function initialise(canvas: HTMLCanvasElement) {
+    const input = createInput({ ...bindings, change(action,down) {
+      if (!down || crowd || !board) return
+      if (action === 'mute') toggle()
+      else if (action === 'start' && phase === 'wave' || action === 'pause' && playing) paused = !paused
+      else if (action === 'wave' || action === 'start' || action === 'main' && !playing) advance()
+      else if (!playing) return
+      else if (action === 'left' || action === 'right' || action === 'up' || action === 'down')
+        select(nearest(level.pads.map(project),site,action))
+      else if (action === 'speed') speed = speed === 4 ? 1 : speed * 2
+      else if (action === 'upgrade' || action === 'sell') send({ type:action, pad:site })
+      else if (action === 'arrow' || action === 'cannon' || action === 'frost') send({ type:'build', pad:site, gun:action })
+      else if (action === 'remove') { if (tower) send({ type:'sell', pad:site }) }
+      else if (action === 'main' || action === 'heavy' || action === 'ice') {
+        if (!tower) send({ type:'build', pad:site, gun:action === 'main' ? 'arrow' : action === 'heavy' ? 'cannon' : 'frost' })
+        else if (action === 'main' && tower.rank < 3) send({ type:'upgrade', pad:site })
+      } else select(Number(action)-1)
+    } })
     const stage = createStage(canvas, { width: 720, height: 600, background: 0x152538 })
     const sim = createSim(crowd)
     const audio = effects()
@@ -154,6 +158,7 @@
       }
     })
     return () => {
+      input.dispose()
       disposed = true
       lab.ready = false
       dispatch = () => {}
@@ -166,7 +171,6 @@
   }
 </script>
 
-<svelte:window onkeydown={key}/>
 <Shell title={t('Briar Watch','塔防')} {muted} {toggle}>
   <main>
     <section>
@@ -213,7 +217,7 @@
       {/if}
       <p role="status">{reason && t(reason, reasons[reason] ?? reason)}</p>
       {#if warning}<p role="alert">{warning}</p>{/if}
-      {#if playing && !crowd}<footer>{t('1-6 site · A C F build · U upgrade · S sell · W wave · X speed · Space pause','1–6 位置 · A C F 蓋塔 · U 升級 · S 賣出 · W 下一波 · X 速度 · 空白鍵暫停')}</footer>{/if}
+      {#if playing && !crowd}<footer>{t('1–6 / D-pad site · A C F / Ⓐ Ⓧ Ⓨ build · U / Ⓐ upgrade · S / Ⓑ sell · W wave · X / RB speed · Space pause · Start wave/pause','1–6 / 十字鍵選址 · A C F / Ⓐ Ⓧ Ⓨ 蓋塔 · U / Ⓐ 升級 · S / Ⓑ 賣出 · W 下一波 · X / RB 速度 · 空白鍵暫停 · Start 開始或暫停')}</footer>{/if}
     </aside>
   </main>
 </Shell>

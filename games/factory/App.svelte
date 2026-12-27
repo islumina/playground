@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createInput } from '../../src/input'
+  import { bindings } from './controls'
   import { createSound, createStage } from '#platform'
   import { hash } from '../../src/core/hash'
   import { testMode } from '../../src/core/lab'
@@ -31,34 +33,31 @@
   let dispatch = (_batch: readonly unknown[]) => {}
   function send(input: Input) { dispatch([input]) }
   function choose(index: number) { tool = index; message = '' }
-  function pointer(e: PointerEvent & { currentTarget: HTMLCanvasElement }) {
-    if (!active) return
-    const r = e.currentTarget.getBoundingClientRect()
-    focus = pick(level,(e.clientX-r.left)*width/r.width,(e.clientY-r.top)*height/r.height)
-    if (focus>=0 && e.type==='pointerdown') send({ at:focus, action:actions[tool]! })
-    else if (testMode) dispatch([])
-  }
-  function key(e: KeyboardEvent) {
-    if (e.altKey || e.ctrlKey || e.metaKey || e.target instanceof HTMLAnchorElement) return
-    const k = e.key.toLowerCase()
-    if (k==='enter' && e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible')) return
-    if (k==='enter' || k===' ') {
-      if (active && k==='enter' && focus>=0) send({at:focus,action:actions[tool]!})
-      else send(active?'run':'next')
-    } else if (active && /^[1-7]$/.test(k)) choose(Number(k)-1)
-    else if (active && k.startsWith('arrow')) {
-      const step = k==='arrowright'?1:k==='arrowleft'?-1:k==='arrowdown'?5:-5
-      let next = focus<0?(step>0?0:24):focus+step
-      while (next>=0 && next<25 && level.heights[next]===-1) next+=step
-      if (next>=0 && next<25) focus=next
-      dispatch([])
-    } else if (active && k==='f') speed=speed===1?4:1
-    else if (active && k==='z') send('undo')
-    else if (active && k==='y') send('redo')
-    else return
-    e.preventDefault()
+  function tile(canvas:HTMLCanvasElement,x:number,y:number) {
+    const r = canvas.getBoundingClientRect()
+    return pick(level,(x-r.left)*width/r.width,(y-r.top)*height/r.height)
   }
   function initialise(canvas: HTMLCanvasElement) {
+    const input = createInput({ ...bindings, change(action,down,point) {
+      if (!down || !frame) return
+      if (!active) {
+        if (action==='run' || action==='enter' || action==='build') send('next')
+      } else if (action==='run' || action==='enter' && focus<0) send('run')
+      else if (action==='build' || action==='enter' || action==='tile') {
+        if (point) focus=tile(canvas,point.x,point.y)
+        if (focus>=0) send({at:focus,action:actions[tool]!})
+      } else if (action==='left' || action==='right' || action==='up' || action==='down') {
+        const step = {right:1,left:-1,down:5,up:-5}[action]
+        let next = focus<0?(step>0?0:24):focus+step
+        while (next>=0 && next<25 && level.heights[next]===-1) next+=step
+        if (next>=0 && next<25) focus=next
+        dispatch([])
+      } else if (action==='speed') speed=speed===1?4:1
+      else if (action==='undo' || action==='redo') send(action)
+      else if (action==='next' || action==='previous') choose((tool+(action==='next'?1:-1)+actions.length)%actions.length)
+      else choose(Number(action)-1)
+    } })
+    input.area(canvas)
     const stage = createStage(canvas,{width,height,background:0x198697})
     const audio = createSound({storageKey:'factory.mute',clips:{
       click:[{frequency:330,glide:120,noise:.09,duration:.12}],
@@ -125,6 +124,7 @@
       if (!testMode) runner.start()
     }).catch(error=>{ if (!disposed) { warning=t('Workshop unavailable','無法開啟工坊'); console.error(error) } })
     return ()=>{
+      input.dispose()
       disposed=true
       lab.ready=false
       delete window.__lab
@@ -136,7 +136,6 @@
   }
 </script>
 
-<svelte:window onkeydown={key}/>
 <Shell title={t('Tidemill','工坊')} {muted} {toggle}>
   <main>
     <section>
@@ -147,7 +146,11 @@
         {#if level.bricks}<strong>{t('Clay → Bricks','黏土 → 磚')}　{frame?.bricks ?? 0}/{level.bricks}</strong>{/if}
       </div>
     </section>
-    <canvas {@attach initialise} onpointerdown={pointer} onpointermove={pointer} aria-label={t('Island workshop','島上工坊')}></canvas>
+    <canvas {@attach initialise} onpointermove={e => {
+      if (!active || e.pointerType !== 'mouse') return
+      focus = tile(e.currentTarget,e.clientX,e.clientY)
+      if (testMode) dispatch([])
+    }} aria-label={t('Island workshop','島上工坊')}></canvas>
     <aside>
       {#if active}
         <p>{pickName(level.hint,frame?.level ?? 0,hints)}</p>
@@ -168,7 +171,7 @@
           <button class="primary" onclick={()=>send('run')}>{phase==='building'?t('Start tide','開始漲潮'):phase==='running'?t('Pause','暫停'):t('Resume','繼續')}</button>
           <button onclick={()=>speed=speed===1?4:1}>{speed}×</button>
         </div>
-        <footer>{t('1–7 tools · Arrows + Enter build · Space run · F speed','1–7 選工具 · 方向鍵和 Enter 建造 · 空白鍵開始 · F 速度')}<br/>{t('Mint arrows connect. Amber needs a receiver.','綠色箭頭已接上，橘色箭頭還沒有接收端。')}</footer>
+        <footer>{t('1–7 / LB RB tools · Arrows + Enter or D-pad + A build · Space / Start run · F / Select speed','1–7 / LB RB 工具 · 方向鍵加 Enter 或十字鍵加 A 建造 · 空白鍵 / Start 開始 · F / Select 速度')}<br/>{t('Mint arrows connect. Amber needs a receiver.','綠色箭頭已接上，橘色箭頭還沒有接收端。')}</footer>
       {:else}
         <small>{t('THE ARCHIPELAGO WORKS','群島工坊')}</small>
         <h3>{phase==='title'?t('Tidemill','工坊'):phase==='lost'?t('Tide’s in!','漲潮了'):phase==='won'?t('Fleet supplied!','全部完成'):t('Order shipped!','訂單送出')}</h3>
