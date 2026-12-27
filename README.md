@@ -11,6 +11,7 @@ Browser games made with the [Islumina](https://islumina.org) packages, at [playg
 | Sky Post 平台 | `games/platformer` |
 | Sunset Press 節奏 | `games/rhythm` |
 | Sokoban 倉庫番 | `games/sokoban` |
+| Snake 貪食蛇 | `games/snake` |
 | No-guess mines 踩地雷 | `games/mines` |
 | Mining season 採礦季 | `games/mining` |
 | Fair dice 先手骰工坊 | `games/dicesmith` |
