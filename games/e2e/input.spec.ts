@@ -131,6 +131,7 @@ test('heist live pad tape includes a stick move and throw and replays in Node', 
     inputs:window.__lab!.tape as HeistInput[], hash:window.__lab!.hash(),
   }))
   expect(inputs).toEqual(expect.arrayContaining(['next','up','throw']))
+  expect(await page.evaluate(() => window.__lab!.events)).toContain('stone')
   const sim = heist()
   try { expect(replay(sim,{inputs}).hash).toBe(hash) } finally { sim.dispose() }
 })
@@ -139,6 +140,7 @@ test('racer starts on south, brakes and releases held gas on unplug', async ({pa
   const pad = await padGame(page,'racer')
   await pad([0])
   await page.waitForFunction(() => (window.__lab!.state() as Race).cars[0]!.speed > 3)
+  expect(await page.evaluate(() => window.__lab!.events)).toContainEqual(expect.objectContaining({type:'go'}))
   await pad([6])
   const mask = () => page.evaluate(() => (window.__lab!.state() as Race).keys)
   await expect.poll(mask).toBe(8)
@@ -349,6 +351,13 @@ test('mines pad opens, asks for a hint and leaves dialogs to their buttons',asyn
   const press = await play(page,'mines','seed=42&level=1')
   await press(14,0,3)
   expect((await state<Mines>(page)).hint).not.toBeNull()
+  expect(await page.evaluate(() => window.__lab!.events)).toEqual(['open','hint'])
+  for (const key of ['Space','Enter']) {
+    await page.keyboard.press('?')
+    await expect(page.locator('dialog')).toBeVisible()
+    await page.keyboard.press(key)
+    await expect(page.locator('dialog')).toBeHidden()
+  }
   for (const button of [1,9]) {
     await page.keyboard.press('?')
     await expect(page.locator('dialog')).toBeVisible()
@@ -446,6 +455,10 @@ for (const game of ['kite','skip','weather','fireflies','dice']) test(game+' ign
   expect(await state(page)).toEqual(before)
   const press = async (button:number) => { await pad([button]); await pad([]) }
   if (game === 'dice') {
+    await page.getByRole('slider').focus()
+    await page.keyboard.press('Shift+ArrowRight')
+    await expect(page.getByRole('slider')).toHaveValue('60')
+    await page.keyboard.press('Shift+ArrowLeft')
     for (const button of [14,4,13,2]) await press(button)
   } else {
     await press(12)
