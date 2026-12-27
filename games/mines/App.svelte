@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createInput } from '../../src/input'
+  import { bindings } from './controls'
   import { createLoop } from 'aiecsjs/loop'
   import { hash } from '../../src/core/hash'
   import { testMode } from '../../src/core/lab'
@@ -42,9 +44,6 @@
 
   let dispatch: (input: Input, from?: number) => void = () => {}
   let mute = () => {}
-  let press = (_event: PointerEvent) => {}
-  let release = (_event: PointerEvent) => {}
-  let cancel = () => {}
   let paint = () => {}
   let turned = () => false
 
@@ -55,32 +54,6 @@
     else dispatch({ type: 'open', cell }, cell)
   }
   const main = () => phase === 'hit' ? dispatch({ type: 'back' }) : phase === 'won' ? deal(board!.level) : dispatch({ type: 'hint' })
-  function key(event: KeyboardEvent) {
-    if (event.altKey || event.ctrlKey || event.metaKey || help.open) return
-    const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[event.key]
-    if (step) {
-      if (cursor < 0) cursor = Math.floor(height / 2) * width + Math.floor(width / 2)
-      else {
-        const [a, b] = turned() ? [step[1]!, step[0]!] : [step[0]!, -step[1]!]
-        const x = cursor % width + a, y = Math.floor(cursor / width) + b
-        if (x >= 0 && x < width && y >= 0 && y < height) cursor = y * width + x
-      }
-      paint()
-    } else switch (event.key) {
-      case ' ': case 'Enter':
-        if (event.target instanceof HTMLButtonElement) return
-        if (!event.repeat) phase === 'playing' ? act(cursor, false) : main()
-        break
-      case 'f': case 'F': act(cursor, true); break
-      case 'h': case 'H': if (phase === 'playing') main(); break
-      case 'n': case 'N': if (board) deal(board.level); break
-      case 'm': case 'M': mute(); break
-      case '?': help.showModal(); break
-      default: return
-    }
-    event.preventDefault()
-  }
-
   function initialise(canvas: HTMLCanvasElement) {
     const stage = createStage(canvas, { width: innerWidth, height: innerHeight, background: 0xdedad1 })
     const sim = createSim(seed, first)
@@ -95,7 +68,7 @@
     mute = () => { sound.setMuted(!sound.muted); muted = sound.muted }
     const events: Cue[] = []
     let view: Awaited<ReturnType<typeof createView>> | undefined
-    let disposed = false, held: ReturnType<typeof setTimeout> | undefined, down: { cell: number, id: number } | undefined, started = 0
+    let disposed = false, started = 0
     const loop = createLoop({
       fixed: 1 / 60,
       onUpdate(dt) { if (view!.advance(dt * 1000)) loop.stop() },
@@ -114,6 +87,7 @@
       board = sim.state()
       const cue = cues[0]!
       if (cue === 'open' && !started) started = performance.now()
+      if (cue === 'deal' || phase !== 'playing') controls.reset()
       if (cue === 'deal') { started = 0; seconds = 0; cursor = -1 }
       if (cue === 'won' && started) seconds = Math.floor((performance.now() - started) / 1000)
       if (cue === 'open') sound.play(board.open.length - before > 3 ? 'sweep' : 'open')
@@ -124,24 +98,32 @@
       if (testMode || matchMedia('(prefers-reduced-motion:reduce)').matches) { view.finish(); view.draw() }
       else loop.start()
     }
-    const drop = () => { clearTimeout(held); held = undefined; down = undefined }
-    // A long press flags, a short one opens, so both work without the switch.
-    press = event => {
-      const at = view?.hit(event.clientX, event.clientY) ?? -1
-      if (cursor >= 0) { cursor = -1; paint() }
-      drop()
-      if (at < 0 || !event.isPrimary) return
-      if (event.button === 2) return act(at, true)
-      if (event.button) return
-      down = { cell: at, id: event.pointerId }
-      if (!marking && !board?.open.includes(at)) held = setTimeout(() => { drop(); navigator.vibrate?.(15); act(at, true) }, 380)
-    }
-    release = event => {
-      const from = down
-      drop()
-      if (from && from.id === event.pointerId && view?.hit(event.clientX, event.clientY) === from.cell) act(from.cell, marking)
-    }
-    cancel = drop
+    const controls = createInput({ ...bindings, change(action, down, point) {
+      if (!down || !board) return
+      if (point) {
+        const cell = view?.hit(point.x, point.y) ?? -1
+        if (cursor >= 0) { cursor = -1; paint() }
+        if (action === 'hold' && cell >= 0 && !marking && !board.open.includes(cell)) navigator.vibrate?.(15)
+        return act(cell, action !== 'tap' || marking)
+      }
+      const steps: Record<string, number[]> = { left:[-1,0], right:[1,0], up:[0,1], down:[0,-1] }
+      const step = steps[action]
+      if (step) {
+        if (cursor < 0) cursor = Math.floor(height / 2) * width + Math.floor(width / 2)
+        else {
+          const [a, b] = turned() ? [step[1]!, step[0]!] : [step[0]!, -step[1]!]
+          const x = cursor % width + a, y = Math.floor(cursor / width) + b
+          if (x >= 0 && x < width && y >= 0 && y < height) cursor = y * width + x
+        }
+        paint()
+      } else if (action === 'open') phase === 'playing' ? act(cursor, false) : main()
+      else if (action === 'flag') act(cursor, true)
+      else if (action === 'hint' && phase === 'playing' || action === 'next' && phase !== 'playing') main()
+      else if (action === 'deal') deal(board.level)
+      else if (action === 'mute') mute()
+      else if (action === 'help') help.showModal()
+    } })
+    controls.area(canvas)
     function layout() {
       const { x, y, width, height } = area.getBoundingClientRect()
       view?.layout({ x: 0, y: 0, width: innerWidth, height: innerHeight }, { x, y, width, height })
@@ -174,7 +156,7 @@
       disposed = true
       dispatch = () => {}
       delete window.__lab
-      drop()
+      controls.dispose()
       clearInterval(tick)
       watch.disconnect()
       loop.stop()
@@ -186,9 +168,7 @@
   }
 </script>
 
-<svelte:window onkeydown={key} />
-<canvas {@attach initialise} aria-label={t('Board','盤面')} onpointerdown={event => press(event)} onpointerup={event => release(event)}
-  onpointercancel={() => cancel()} oncontextmenu={event => event.preventDefault()}></canvas>
+<canvas {@attach initialise} aria-label={t('Board','盤面')}></canvas>
 <main class={{ ready: board }}>
   <header>
     <Back />

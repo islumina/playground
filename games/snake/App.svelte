@@ -9,7 +9,7 @@
   import { createInput } from '../../src/input'
   import Shell from '../../src/ui/Shell.svelte'
   import { t } from '../../src/ui/locale'
-  import { bindings, swipe } from './controls'
+  import { bindings } from './controls'
   import { isPlace, places } from './places'
   import { best, read, save } from './records'
   import { createSim, directions, second, valid, type Action, type Input, type State } from './sim'
@@ -26,12 +26,9 @@
   let send:(action:Action) => void = () => {}
   const playing = $derived(board?.phase === 'playing')
   const pending:Action[] = []
-  function press(action:Action | 'pause') {
+  function press(action:Action | 'pause' | 'menu') {
     if (!board) return
-    if (dialog.open) {
-      if (action === 'pause') dialog.close()
-      return
-    }
+    if (action === 'menu') action = playing ? 'pause' : 'start'
     if (paused) {
       if (action === 'pause' || action === 'start') resume()
     } else if (!playing) {
@@ -40,7 +37,6 @@
     else if (action !== 'start') pending.push(action)
   }
   const input = createInput({ ...bindings, change(action,down) { if (down) press(action) } })
-  const stroke = swipe(press)
   onDestroy(input.dispose)
 
   function tone(frequency:number,glide:number) {
@@ -82,7 +78,6 @@
             }
             if (end || cue === 'full' || cue === 'start') {
               input.reset()
-              stroke.end()
               pending.length = 0
             }
           }
@@ -131,7 +126,6 @@
     pause = () => {
       runner.stop()
       input.reset()
-      stroke.end()
       paused = true
     }
     function interrupted() {
@@ -178,15 +172,8 @@
   }
 </script>
 
-<svelte:window onpointerdown={e => {
-  if (!playing || paused || !(e.target instanceof Element) || e.target.closest('button,a,header,dialog')) return
-  if (e.clientY < (document.querySelector('header')?.getBoundingClientRect().bottom ?? 0)) return
-  stroke.down(e)
-}}
-  onpointermove={stroke.move} onpointerup={stroke.end} onpointercancel={stroke.end} onlostpointercapture={stroke.end}/>
-
 <Shell title={t('Snake','貪食蛇')} {muted} {toggle}>
-  <main class={{ playing }}>
+  <main class={{ playing }} {@attach playing && !paused ? input.area : undefined}>
     <canvas {@attach initialise} aria-label={t('Board','盤面')}></canvas>
     <aside>
       {#if playing && board}
@@ -208,7 +195,7 @@
           {/each}
           <button onclick={() => paused ? resume() : pause()}>{paused ? t('Resume','繼續') : t('Pause','暫停')}</button>
         </section>
-        <p class="hint">{board.waiting && !paused ? t('Swipe or press an arrow','滑動或按方向鍵') : ''}</p>
+        <p class="hint">{board.waiting && !paused ? t('Swipe or press an arrow · D-pad','滑動、方向鍵或十字鍵') : ''}</p>
         <div class="pad" inert={paused}>
           {#each directions as dir,i (dir)}
             <button style:grid-area={dir} aria-label={t(dir,'上右下左'[i]!)} {@attach input.touch(dir)}

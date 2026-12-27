@@ -1,7 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import { Graphics } from 'pixi.js'
 import { snake } from '../view'
-import { swipe } from '../controls'
 import { createRunner } from '../../../src/core/runner'
 import { createRng } from '../../../src/core/rng'
 import { record, replay } from '../../../src/core/replay'
@@ -311,23 +310,6 @@ test('stopping the live runner freezes all clocks and the fractional move',() =>
     runner.dispose()
     vi.useRealTimers()
   }
-})
-
-test('swipe follows one pointer, re-anchors at 24 CSS pixels and cancels',() => {
-  const turns:string[] = []
-  const stroke = swipe(dir => turns.push(dir))
-  const p = { pointerId:1,clientX:50,clientY:50,button:0,isPrimary:true }
-  stroke.down(p)
-  stroke.down({ ...p,pointerId:2 })
-  stroke.move({ ...p,pointerId:2,clientX:100 })
-  stroke.end({ pointerId:2 })
-  stroke.move({ ...p,clientX:73 })
-  expect(turns).toEqual([])
-  stroke.move({ ...p,clientX:74 })
-  stroke.move({ ...p,clientX:74,clientY:26 })
-  stroke.end(p)
-  stroke.move({ ...p,clientY:100 })
-  expect(turns).toEqual(['right','up'])
 })
 
 test('Pixi draws continuous corners and splits the stroke on wraps and portals',() => {

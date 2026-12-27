@@ -1,4 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
+import { state, step, open as visit } from './page'
+import { fit, project, site } from '../mines/camera'
+import type { State as Mines } from '../mines/sim'
 import { replay } from '../../src/core/replay'
 import { createSim as platformer, type Input as SkyInput } from '../platformer/sim'
 import { createSim as heist, type Input as HeistInput, type State as Harbour } from '../heist/sim'
@@ -59,7 +62,7 @@ test('sokoban follows physical D on another layout', async ({page}) => {
 declare global {
   interface Window { setPad(buttons: number[] | null, axes: number[]): void }
 }
-async function padGame(page: Page, game: Game, query = '') {
+async function installPad(page: Page) {
   await page.addInitScript(() => {
     let device: object | null
     window.setPad = (buttons,axes) => {
@@ -70,7 +73,14 @@ async function padGame(page: Page, game: Game, query = '') {
     window.setPad([],[])
     Object.defineProperty(navigator,'getGamepads',{value:() => [device]})
   })
+  return padControl(page)
+}
+async function padGame(page: Page, game: Game, query = '') {
+  const pad = await installPad(page)
   await open(page,game,query)
+  return pad
+}
+function padControl(page: Page) {
   return async (buttons: number[] | null, axes: number[] = []) => page.evaluate(async data => {
     window.setPad(data.buttons,data.axes)
     await new Promise(requestAnimationFrame)
@@ -278,4 +288,82 @@ for (const change of ['removed','disabled']) test(`mouse up releases a ${change}
   // WebKit lets go when the node leaves the page, Chromium when the finger lifts.
   await page.mouse.up()
   expect(await held()).toBe(false)
+})
+
+async function play(page:Page, game:string, query='test=1&seed=42&lang=en') {
+  const pad = await installPad(page)
+  await visit(page,game,query)
+  return async (...buttons:number[]) => {
+    for (const button of buttons) { await pad([button]); await pad([]) }
+  }
+}
+
+async function touchScreen(page:Page) {
+  const session = await page.context().newCDPSession(page)
+  return (type:'touchStart'|'touchMove'|'touchEnd', ...touchPoints:{x:number,y:number,id?:number}[]) =>
+    session.send('Input.dispatchTouchEvent',{type,touchPoints})
+}
+
+test('snake pad starts, turns and hits the wall without restarting',async ({page}) => {
+  const pad = await installPad(page)
+  await visit(page,'snake','test=1&seed=42')
+  await pad([9])
+  await pad([15])
+  await step(page,Array(9).fill([]))
+  expect(await state(page)).toMatchObject({heading:'right'})
+  await pad([0])
+  await step(page,Array(100).fill([]))
+  await pad([0])
+  expect(await state(page)).toMatchObject({phase:'over',reason:'wall'})
+})
+
+test('sokoban pad clears the first bay',async ({page}) => {
+  const press = await play(page,'sokoban')
+  await press(0,15,15)
+  expect(await state(page)).toMatchObject({phase:'cleared',moves:2})
+})
+
+test('sokoban swipes below the header without scrolling and buttons still click',async ({page}) => {
+  const touch = await touchScreen(page)
+  await visit(page,'sokoban','lang=en')
+  await page.getByRole('button',{name:/Start/}).click()
+  await page.evaluate(() => { document.body.style.minHeight = '200vh' })
+  await touch('touchStart',{x:10,y:300})
+  await touch('touchMove',{x:60,y:300})
+  await touch('touchMove',{x:120,y:300})
+  await touch('touchMove',{x:120,y:220})
+  await touch('touchEnd')
+  expect(await state(page)).toMatchObject({moves:2,facing:'up'})
+  expect(await page.evaluate(() => scrollY)).toBe(0)
+  const box = (await page.getByRole('button',{name:/undo/i}).boundingBox())!
+  await touch('touchStart',{x:box.x+12,y:box.y+12})
+  await touch('touchEnd')
+  await expect.poll(() => state(page)).toMatchObject({moves:1})
+})
+
+test('mines pad opens, asks for a hint and leaves dialogs to their buttons',async ({page}) => {
+  const press = await play(page,'mines','seed=42&level=1')
+  await press(14,0,3)
+  expect((await state<Mines>(page)).hint).not.toBeNull()
+  for (const button of [1,9]) {
+    await page.keyboard.press('?')
+    await expect(page.locator('dialog')).toBeVisible()
+    await press(button)
+    await expect(page.locator('dialog')).toBeHidden()
+  }
+})
+
+test('mines touch opens and flags without opening the mine',async ({page}) => {
+  await visit(page,'mines')
+  const touch = await touchScreen(page), to = fit((await page.locator('.board').boundingBox())!)
+  async function tile(cell:number, hold=false) {
+    const {x,y} = site(cell,to.sideways), at = project(x,y)
+    await touch('touchStart',{x:to.x+at.x*to.scale,y:to.y+at.y*to.scale})
+    if (hold) await expect.poll(async () => (await state<Mines>(page)).flags).toContain(cell)
+    await touch('touchEnd')
+  }
+  await tile(38)
+  const mine = (await state<Mines>(page)).mines[0]!
+  await tile(mine,true)
+  expect(await state(page)).toMatchObject({phase:'playing',flags:[mine]})
 })

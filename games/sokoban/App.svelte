@@ -117,7 +117,7 @@
 </script>
 
 <Shell title={t('Sokoban','倉庫番')} {muted} {toggle}>
-  <main>
+  <main {@attach board?.phase === 'playing' ? input.area : undefined}>
     <section aria-live="polite">
       <small>{t('WAREHOUSE','倉庫')} {String((board?.level ?? 0) + 1).padStart(2,'0')} / {levels.length}</small>
       <h2>{board?.phase === 'finished' ? t('All deliveries complete','全部送完了') : board?.phase === 'cleared' ? t('Bay cleared','過關') : pickName(level.name, board?.level ?? 0, names)}</h2>
@@ -142,7 +142,7 @@
           <button disabled={!board || board.phase === 'title'} onclick={() => send(action)}>{t(action, ['復原','重做','重來'][i]!)} <kbd>{'ZYR'[i]}</kbd></button>
         {/each}
       </div>
-      <p class="hint">{t('Arrow keys or WASD to move','用方向鍵或 WASD 移動')}</p>
+      <p class="hint">{t('Swipe, arrows, WASD or D-pad','滑動、方向鍵、WASD 或十字鍵')}</p>
       {#if waiting}<p role="status">{t('Host unavailable. Using local progress.','無法連上網站，進度存在這台裝置。')}</p>{/if}
       {#if warning}<p role="alert">{warning}</p>{/if}
     </aside>
