@@ -1,6 +1,7 @@
+import { stick } from '../../../src/input/pointer'
 import { expect,it } from 'vitest'
 import { createRng } from '../../../src/core/rng'
-import { depth,project,scenery,stick } from '../geometry'
+import { depth,project,scenery } from '../geometry'
 import { adjacent,dirs,height,levels,ray,sight,spatial,type Point } from '../levels'
 import { createSim,stride } from '../sim'
 

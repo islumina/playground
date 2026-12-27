@@ -4,6 +4,7 @@ import type { Input } from './sim'
 export const bindings = {
   keys: { ArrowRight:'right', KeyD:'right', ArrowLeft:'left', KeyA:'left', Space:'jump',
     ArrowUp:'jump', KeyW:'jump', Enter:'next', NumpadEnter:'next', KeyP:'pause', Escape:'pause' },
+  gestures:{ drag:{ left:'left', right:'right' }, rightHalf:'jump' },
   pad: { left:'left', right:'right', south:'main', start:'start' },
 } as const
 

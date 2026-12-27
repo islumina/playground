@@ -123,7 +123,7 @@
       </button>
     </section>
     <div class="scene">
-      <canvas {@attach initialise} aria-label={t('Sky Post platformer','平台遊戲畫面')}></canvas>
+      <canvas {@attach phase === 'playing' ? input.area : undefined} {@attach initialise} aria-label={t('Sky Post platformer','平台遊戲畫面')}></canvas>
       {#if phase !== 'playing'}
         <article aria-live="polite">
           <h1>{titles[phase]}</h1>
@@ -141,7 +141,7 @@
         </button>
       {/each}
     </nav>
-    <p>{t('Reach the gold gate. Hold jump for height. Stomp red bugs from above.','抵達金色大門。按住跳鍵可以跳更高，從上方踩紅色蟲子。')}</p>
+    <p>{t('Reach the gold gate. Drag left half to run, hold right to jump. Pad: stick + A. Stomp red bugs from above.','抵達金色大門。左半拖曳跑動，右半按住跳高。手把用搖桿和 A，從上方踩紅色蟲子。')}</p>
     <p>{t('Flags save your place. You keep coins on retry.','碰到旗子會存檔，重來時金幣還在。')}</p>
     {#if warning}<p role="alert">{warning}</p>{/if}
   </main>

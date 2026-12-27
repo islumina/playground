@@ -155,7 +155,7 @@
   <strong>✧　{t('LAMPLIGHT','潛行')}　✧</strong>
   <button aria-pressed={muted} onclick={toggle}>{muted?t('Sound off','聲音關'):t('Sound on','聲音開')}</button>
 </header>
-<main>
+<main {@attach phase === 'playing' && !paused ? input.area : undefined}>
   <canvas {@attach initialise} aria-label={t('Lamplight harbour','夜晚的港口')}></canvas>
   {#if paused}
     <article><h1>{t('Paused','暫停')}</h1><button onclick={()=>resume()}>{t('Resume','繼續')}</button></article>
@@ -202,7 +202,7 @@
       <span class={{lit:heading==='left'}}>↖</span><span class={{lit:heading==='up'}}>↗</span>
       <span class={{lit:heading==='down'}}>↙</span><span class={{lit:heading==='right'}}>↘</span>
     </div>
-    <div class="legend">↑ ↗ &nbsp; → ↘ &nbsp; ↓ ↙ &nbsp; ← ↖<br/>{t('Arrow keys or WASD','方向鍵或 WASD')}</div>
+    <div class="legend">↑ ↗ &nbsp; → ↘ &nbsp; ↓ ↙ &nbsp; ← ↖<br/>{t('Arrows · WASD · drag · stick','方向鍵、WASD、拖曳或搖桿')}</div>
     <button aria-pressed={slow} onclick={()=>slow=!slow}>{t('Sneak','潛行')} <kbd>Shift</kbd></button>
     <button disabled={!!board?.cooldown} onclick={()=>send('throw')}>{board?.cooldown?Math.ceil(board.cooldown/60)+t(' s',' 秒'):t('Pebble','石子')} <kbd>{t('Space','空白鍵')}</kbd></button>
     <button onclick={()=>send('retry')}>{t('Retry','重來')} <kbd>R</kbd></button>

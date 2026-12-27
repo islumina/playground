@@ -1,3 +1,4 @@
+import { song } from '../rhythm/chart'
 import { expect, test, type Page } from '@playwright/test'
 import { state, step, open as visit } from './page'
 import { fit, project, site } from '../mines/camera'
@@ -366,4 +367,60 @@ test('mines touch opens and flags without opening the mine',async ({page}) => {
   const mine = (await state<Mines>(page)).mines[0]!
   await tile(mine,true)
   expect(await state(page)).toMatchObject({phase:'playing',flags:[mine]})
+})
+
+test('platformer drags to run while a second finger holds jump',async ({page}) => {
+  await open(page,'platformer','?tape=1')
+  await page.keyboard.press('Enter')
+  const touch = await touchScreen(page)
+  const box = (await page.locator('canvas').boundingBox())!
+  const left = {x:box.x+box.width/4,y:box.y+box.height/2,id:1}
+  const run = {...left,x:left.x+40}, jump = {...left,x:left.x+box.width/2,id:2}
+  await touch('touchStart',left)
+  await touch('touchMove',run)
+  await touch('touchStart',run,jump)
+  await expect.poll(() => page.evaluate(() => window.__lab!.tape!.at(-1))).toBe('rightJump')
+  await touch('touchMove',left,jump)
+  await expect.poll(() => page.evaluate(() => window.__lab!.tape!.at(-1))).toBe('jump')
+  await touch('touchEnd')
+})
+
+test('heist dragging from the picture moves diagonally',async ({page}) => {
+  await open(page,'heist','?tape=1')
+  await page.keyboard.press('Enter')
+  const touch = await touchScreen(page)
+  const box = (await page.locator('canvas').boundingBox())!
+  const x = box.x+box.width/2,y = box.y+box.height/2
+  await touch('touchStart',{x,y})
+  await touch('touchMove',{x:x+40,y:y-20})
+  await expect.poll(() => page.evaluate(() => window.__lab!.tape)).toContain('up')
+  await touch('touchEnd')
+})
+
+test('racer steers, centres and keeps the second finger on gas',async ({page}) => {
+  await open(page,'racer')
+  await page.keyboard.press('Enter')
+  const touch = await touchScreen(page)
+  const box = (await page.locator('canvas').boundingBox())!
+  const pedal = (await page.getByRole('button',{name:'Gas'}).boundingBox())!
+  const wheel = {x:box.x+box.width/2,y:box.y+box.height/2,id:1}
+  const hold = {x:pedal.x+15,y:pedal.y+15,id:2}
+  const mask = async () => (await state<Race>(page)).keys
+  await touch('touchStart',wheel)
+  await touch('touchStart',wheel,hold)
+  await touch('touchMove',{...wheel,x:wheel.x-40},hold)
+  await expect.poll(mask,{timeout:10000}).toBe(5)
+  await touch('touchMove',wheel,hold)
+  await expect.poll(mask).toBe(gas)
+  await touch('touchEnd')
+  await expect.poll(mask).toBe(0)
+})
+
+test('rhythm pad scores the first note',async ({page}) => {
+  const pad = await padGame(page,'rhythm','?test=1')
+  await pad([9])
+  const first = song.charts.easy[0]!
+  await step(page,[{songMs:first.songMs}])
+  await pad([[14,13,2,1][first.lane]!])
+  expect(await page.evaluate(() => window.__lab!.events)).toContain('perfect')
 })

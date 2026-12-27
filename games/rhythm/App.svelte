@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte'
   import { createInput } from '../../src/input'
-  import { bindings, lanes, pick } from './controls'
+  import { bindings, lanes } from './controls'
   import Shell from '../../src/ui/Shell.svelte'
   import { t } from '../../src/ui/locale'
   import { bpm, duration, type Difficulty } from './chart'
@@ -110,7 +110,7 @@
     </section>
     <article>
       <canvas {@attach canvas => untrack(() => initialise(canvas))} aria-label={t('Four rhythm lanes','四條軌道')}
-        {@attach input.touch(pick)}></canvas>
+        {@attach phase === 'playing' ? input.area : undefined}></canvas>
       {#if phase !== 'playing' && phase !== 'title' && phase !== 'loading'}
         <div class="banner">{phase === 'paused' ? t('Paused','暫停') : phase === 'failed' ? t('Try again','再試一次') : t('Track clear','完成')}</div>
       {:else if phase === 'playing' && board?.last && board.songMs - board.lastMs < 320}
@@ -132,7 +132,7 @@
   main { display:flex; justify-content:space-around; align-items:center; gap:32px; min-height:calc(var(--room) - 4px) }
   section { width:min(100%,370px) }
   article { position:relative; width:min(100%,420px,calc((100dvh - 146px) / 1.35)); flex:none }
-  canvas { touch-action:none; display:block; width:100%; border-radius:20px 20px 0 0 }
+  canvas { display:block; width:100%; border-radius:20px 20px 0 0 }
   h2 { font:italic 900 clamp(34px,4.3vw,55px)/1 Arial,sans-serif; letter-spacing:-.065em; margin:12px 0 }
   h3 { margin:12px 0; font-size:22px }
   span,strong { color:#ff775c }

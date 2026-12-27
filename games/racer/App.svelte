@@ -160,7 +160,7 @@
       <div><small>KM/H</small>{Math.round((car?.speed ?? 0)*3.6)}</div>
       <div><small>{active?t('TIME LEFT','剩餘'):t('TIME','時間')}</small>{((active?2400-(board?.tick ?? 0):board?.tick ?? 0)/60).toFixed(2)}</div>
     </section>
-    <div class="screen">
+    <div class="screen" {@attach active && !paused ? input.area : undefined}>
       <canvas {@attach initialise} aria-label={t('Race along the coast, through the forest and up the volcano','沿海岸、穿森林、衝上火山')}></canvas>
       <div class="progress" style:width={Math.min(100,(car?.z ?? 0)/60/level.length*100)+'%'}></div>
       {#if paused}
@@ -183,7 +183,7 @@
           {@attach input.touch(c.action, { follow:c.action === 'left' || c.action === 'right' })}>{c.symbol} {labels[i]}</button>
       {/each}
     </nav>
-    <footer>{t('Hold ↑ to accelerate · ↓ brake · ← → steer · Enter to start','按住 ↑ 加速 · ↓ 煞車 · ← → 轉向 · Enter 開始')}</footer>
+    <footer>{t('↑ / RT gas · ↓ / LT brake · ← →, stick or drag to steer · Enter / A start','↑ / RT 加速 · ↓ / LT 煞車 · ← →、搖桿或拖曳轉向 · Enter / A 開始')}</footer>
     {#if warning}<p role="alert">{warning}</p>{/if}
   </main>
 </Shell>
