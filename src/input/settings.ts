@@ -1,4 +1,5 @@
 export const defaults = {
+  keyboard: { rangeArrows:false },
   pad: { press:.5, release:.35, delay:400, interval:100 },
   pointer: { swipe:24, longPress:380, radius:9 },
 }

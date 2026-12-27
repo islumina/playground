@@ -33,12 +33,12 @@ export function pointer<A extends string>({ state, signal, dialog }:Source<A>, g
   const fingers = new Map<number,Finger>()
   const slides = new Map<HTMLElement,A>()
   const attachments = new Set<() => void>()
-  function end(id:number, up?:PointerEvent) {
+  function end(id:number, up?:PointerEvent, resetting = false) {
     const finger = fingers.get(id)
     if (!finger) return
     fingers.delete(id)
     finger.finish(up)
-    state.set('pointer/'+id)
+    if (!resetting) state.set('pointer/'+id)
     if (finger.node.hasPointerCapture?.(id)) finger.node.releasePointerCapture(id)
   }
   for (const name of ['pointerup','pointercancel','lostpointercapture'] as const)
@@ -61,7 +61,7 @@ export function pointer<A extends string>({ state, signal, dialog }:Source<A>, g
       if (g.belowHeader && e.clientY < (document.querySelector('header')?.getBoundingClientRect().bottom ?? 0)) return
       const point = { x:e.clientX, y:e.clientY }
       function fire(action?:A) {
-        if (!action || dialog()) return
+        if (!action || node.isConnected === false || dialog()) return
         state.set(source,action,undefined,point)
         state.set(source)
       }
@@ -71,7 +71,11 @@ export function pointer<A extends string>({ state, signal, dialog }:Source<A>, g
       node.setPointerCapture(id)
       let x = point.x, y = point.y, last:Direction | undefined
       let tap = !!g.tap, timer:ReturnType<typeof setTimeout> | undefined
-      const button = pick ?? g.press ?? (g.rightHalf && x >= node.getBoundingClientRect().left + node.getBoundingClientRect().width/2 ? g.rightHalf : undefined)
+      let button = pick ?? g.press
+      if (g.rightHalf) {
+        const r = node.getBoundingClientRect()
+        if (x >= r.left + r.width/2) button = g.rightHalf
+      }
       function moved(e:PointerEvent) {
         return Math.hypot(e.clientX-x,e.clientY-y) >= settings.radius
       }
@@ -82,6 +86,7 @@ export function pointer<A extends string>({ state, signal, dialog }:Source<A>, g
           const norm = (v:number) => Math.max(-1,Math.min(1,2*v-1))
           state.set(source,button(norm((e.clientX-r.left)/r.width),norm((e.clientY-r.top)/r.height),state.current(source)))
         } else if (button) {
+          if (!follow) return
           for (const [target,action] of slides) {
             const { left,top,width,height } = target.getBoundingClientRect()
             if (e.clientX >= left && e.clientX < left+width && e.clientY >= top && e.clientY < top+height)
@@ -93,7 +98,10 @@ export function pointer<A extends string>({ state, signal, dialog }:Source<A>, g
           x = e.clientX
           y = e.clientY
           const dir = Math.abs(dx)>Math.abs(dy) ? dx>0?'right':'left' : dy>0?'down':'up'
-          if (dir !== last && g.swipe[dir]) fire(g.swipe[last = dir])
+          if (dir !== last && g.swipe[dir]) {
+            last = dir
+            fire(g.swipe[dir])
+          }
         } else if (g.drag) {
           const dx = e.clientX-x
           last = g.drag.up ? stick(dx,e.clientY-y,last,settings.radius)
@@ -133,7 +141,7 @@ export function pointer<A extends string>({ state, signal, dialog }:Source<A>, g
   }
   signal.addEventListener('abort',() => { for (const remove of attachments) remove() })
   return {
-    reset() { for (const id of fingers.keys()) end(id) },
+    reset() { for (const id of fingers.keys()) end(id,undefined,true) },
     touch:(pick:A | Picker<A>, { follow = false } = {}) => (node:HTMLElement) => attach(node,pick,follow),
     area:(node:HTMLElement) => attach(gestures.belowHeader ? document.documentElement : node),
   }

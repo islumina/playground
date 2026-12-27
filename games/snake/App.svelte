@@ -245,7 +245,7 @@
   }
   main { display:grid; grid-template-columns:minmax(0,min(640px,var(--room) - 12px)) 300px; gap:24px;
     justify-content:center; align-items:center; min-height:calc(var(--room) - 6px) }
-  canvas { display:block; width:100%; aspect-ratio:1; height:auto; touch-action:none }
+  canvas { display:block; width:100%; aspect-ratio:1; height:auto }
   aside,nav { display:grid; gap:8px }
   h2,p { margin:2px 0 }
   button { cursor:pointer; font:inherit; color:inherit; border:1px solid #a3ac9b; background:#fffdf5;

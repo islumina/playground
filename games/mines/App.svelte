@@ -44,8 +44,6 @@
 
   let dispatch: (input: Input, from?: number) => void = () => {}
   let mute = () => {}
-  let paint = () => {}
-  let turned = () => false
 
   const deal = (level: Level) => dispatch({ type: 'deal', seed: (board!.seed + 1) >>> 0, level })
   function act(cell: number, flag: boolean) {
@@ -75,8 +73,7 @@
       onRender: () => view!.draw(),
     })
     const tick = setInterval(() => { if (started && phase === 'playing') seconds = Math.floor((performance.now() - started) / 1000) }, 250)
-    paint = () => view?.show(board, cursor)
-    turned = () => view?.sideways ?? false
+    const paint = () => view?.show(board, cursor)
     dispatch = (input, from = -1) => {
       if (!lab.ready || !view) return
       const before = sim.state().open.length
@@ -111,7 +108,7 @@
       if (step) {
         if (cursor < 0) cursor = Math.floor(height / 2) * width + Math.floor(width / 2)
         else {
-          const [a, b] = turned() ? [step[1]!, step[0]!] : [step[0]!, -step[1]!]
+          const [a, b] = view?.sideways ? [step[1]!, step[0]!] : [step[0]!, -step[1]!]
           const x = cursor % width + a, y = Math.floor(cursor / width) + b
           if (x >= 0 && x < width && y >= 0 && y < height) cursor = y * width + x
         }

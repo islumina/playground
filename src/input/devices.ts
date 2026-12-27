@@ -1,5 +1,14 @@
 import { decoder, type Pad, type machine } from './state'
-import type { defaults } from './settings'
+import { defaults, type Settings } from './settings'
+import { pointer, type Gestures } from './pointer'
+
+export type Bindings<A extends string> = {
+  keys: Record<string,A>
+  pad: Pad<A>
+  gestures?: Gestures<A>
+  settings?: Settings
+  repeat?: readonly NoInfer<A>[]
+}
 
 export type Source<A extends string> = {
   state: Pick<ReturnType<typeof machine<A>>, 'set' | 'current' | 'release'>
@@ -7,7 +16,7 @@ export type Source<A extends string> = {
   dialog: () => HTMLDialogElement | null
 }
 
-export function keyboard<A extends string>({state, signal, dialog}: Source<A>, keys: Record<string,A>) {
+function keyboard<A extends string>({state, signal, dialog}: Source<A>, keys: Record<string,A>, settings: typeof defaults.keyboard) {
   for (const code of Object.keys(keys)) {
     if (/^(Control|Alt|Meta)(Left|Right)$/.test(code)) throw TypeError('Unusable key: ' + code)
   }
@@ -38,8 +47,12 @@ export function keyboard<A extends string>({state, signal, dialog}: Source<A>, k
     const el = e.target
     if (el instanceof HTMLElement) {
       if (el.isContentEditable || el.matches('textarea,select,input:not([type=range])')) return
-      if (el.matches('input[type=range]') && code.startsWith('Arrow')) return
-      if (['Space','Enter','NumpadEnter'].includes(code) && el === focused) return
+      if (!settings.rangeArrows && el.matches('input[type=range]') && code.startsWith('Arrow')) return
+      if (['Space','Enter','NumpadEnter'].includes(code) && el === focused) {
+        // Native activation is a single click, even across a round boundary.
+        if (e.repeat) e.preventDefault()
+        return
+      }
     }
     e.preventDefault()
     state.set(id, action, !!e.repeat)
@@ -48,7 +61,7 @@ export function keyboard<A extends string>({state, signal, dialog}: Source<A>, k
   window.addEventListener('keyup', key, { signal })
 }
 
-export function gamepad<A extends string>({state, signal, dialog}: Source<A>, pad: Pad<A>, repeat: readonly A[], settings: typeof defaults.pad) {
+function gamepad<A extends string>({state, signal, dialog}: Source<A>, pad: Pad<A>, repeat: readonly A[], settings: typeof defaults.pad) {
   let previous = new Set<number>()
   let repeating: string | undefined, due = 0
   const decode = decoder<A>(pad, (id,action) => {
@@ -115,4 +128,16 @@ export function gamepad<A extends string>({state, signal, dialog}: Source<A>, pa
   })
   poll(false,true)
   return { poll:scan, reset() { repeating = undefined; poll(true) } }
+}
+
+// Device wiring lives here. Every source writes through the same sink and
+// removes its listeners and pending work when the shared signal aborts.
+export function connect<A extends string>(source:Source<A>, {keys,pad,repeat = [],gestures = {},settings}:Bindings<A>) {
+  keyboard(source,keys,{ ...defaults.keyboard, ...settings?.keyboard })
+  const controller = gamepad(source,pad,repeat,{ ...defaults.pad, ...settings?.pad })
+  const contacts = pointer(source,gestures,{ ...defaults.pointer, ...settings?.pointer })
+  return {
+    touch:contacts.touch, area:contacts.area, poll:controller.poll,
+    reset() { controller.reset(); contacts.reset() },
+  }
 }

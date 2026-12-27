@@ -804,7 +804,7 @@ test('key aliases and shifted bindings release by physical code', () => {
 for (const button of [1,9]) test('dialog owns keyboard and pad until release '+button, () => {
   const { pads,tick } = browser()
   let open = false
-  vi.stubGlobal("Element",class {})
+  vi.stubGlobal('Element',class {})
   Object.assign(document,{ querySelector:() => open ? { close() { open = false } } : null })
   const input = createInput({keys:{Space:'go',Enter:'go'},pad:{south:'go',start:'go',east:'go'},gestures:{tap:'go'}})
   const area = pointTarget()
@@ -898,4 +898,66 @@ for (const stop of ['pointercancel','lostpointercapture','blur','reset','remove'
     expect(change).not.toHaveBeenCalled()
     input.dispose()
   } finally { vi.useRealTimers() }
+})
+
+test('a game can handle arrows while its range is focused', () => {
+  browser()
+  const slider = Object.assign(new HTMLElement(),{matches:(s:string) => s==='input[type=range]'})
+  for (const rangeArrows of [false,true]) {
+    const input = createInput({keys:{'Shift+ArrowRight':'more'},pad:{},settings:{keyboard:{rangeArrows}}})
+    const event = Object.assign(new Event('keydown',{cancelable:true}),{code:'ArrowRight',shiftKey:true})
+    Object.defineProperty(event,'target',{value:slider})
+    window.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(rangeArrows)
+    expect(input.sample().pressed).toEqual(rangeArrows ? ['more'] : [])
+    input.dispose()
+  }
+})
+
+test('nested controls keep the pointer and the area accepts secondary clicks elsewhere', () => {
+  browser()
+  vi.stubGlobal('Element',HTMLElement)
+  const change = vi.fn(), area = pointTarget()
+  const input = createInput({keys:{},pad:{},gestures:{secondary:'flag', tap:'open'},change})
+  input.area(area.element)
+  for (const tag of ['button','a','input','dialog']) {
+    const child = Object.assign(new HTMLElement(),{closest:(s:string) => s.split(',').includes(tag)})
+    const down = Object.assign(new Event('pointerdown',{cancelable:true}),{pointerId:1,button:0,clientX:0,clientY:0})
+    Object.defineProperty(down,'target',{value:child})
+    expect(area.element.dispatchEvent(down)).toBe(true)
+    area.send('pointerup',1)
+  }
+  expect(change).not.toHaveBeenCalled()
+  area.element.dispatchEvent(Object.assign(new Event('pointerdown'),{pointerId:1,button:2,clientX:2,clientY:7}))
+  expect(change.mock.calls).toEqual([['flag',true,{x:2,y:7}],['flag',false]])
+  input.dispose()
+})
+
+test('a lane stays held when moving across the picture and releases on removal', () => {
+  browser()
+  const area = pointTarget()
+  const input = createInput({keys:{},pad:{},gestures:{press:x => x<0?'left':'right'}})
+  const remove = input.area(area.element)
+  area.send('pointerdown',1)
+  area.send('pointermove',1,2)
+  expect(input.sample().held).toEqual(['left'])
+  remove?.()
+  expect(input.sample()).toEqual(empty)
+  input.dispose()
+})
+
+test('isometric drag keeps the quadrant until the six pixel margin', () => {
+  browser()
+  const area = pointTarget()
+  const input = createInput({keys:{},pad:{},gestures:{drag:{left:'left',up:'up',right:'right',down:'down'}}})
+  input.area(area.element)
+  area.send('pointerdown',1)
+  for (const [x,action] of [[12,'up'],[-5,'up'],[-6,'left']] as const) {
+    area.element.dispatchEvent(Object.assign(new Event('pointermove'),{pointerId:1,clientX:x,clientY:-20}))
+    expect(input.sample().held).toEqual([action])
+  }
+  input.reset()
+  area.send('pointermove',1,30)
+  expect(input.sample()).toEqual(empty)
+  input.dispose()
 })

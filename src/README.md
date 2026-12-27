@@ -38,29 +38,45 @@ then: bobbing, blinking, dust, parallax. Keep what the player must see move.
 
 ## Input
 
-Create one controller per mounted game with `createInput({ keys, pad, repeat, change })`
-from `src/input`. Map physical keyboard codes and standard pad names to action
-strings. List only mapped actions in `repeat`. Use `change(action, down)` for
-immediate commands and releases, including rhythm hits. For continuous input
-read `sample()` at the next tick that can accept a move. It returns JSON arrays
-of held actions in press order and distinct actions pressed since the last
-sample, including short taps. Repeats call `change` only. The operating system
-handles key repeat. The last repeatable pad control pressed repeats after
-400 ms and then every 100 ms, at most once per poll. Touch never repeats.
+Each game declares `bindings` in `controls.ts`. The five virtual-point tables
+share `table/controls.ts`. Mount one `createInput({ ...bindings, change })` from
+`src/input` and call `dispose()` on unmount.
 
-Letter labels refer to physical positions. On a German keyboard, `KeyZ` is
-the key marked Y. Only pads with the standard mapping are supported. The
-D-pad and left stick share `left`, `right`, `up` and `down` but hold them
-independently. A short press can be lost between polls.
+- `keys` maps physical codes to actions. KeyZ is Y on a German keyboard.
+  Digit1 also accepts Numpad1. Use `'?'` for help and `'Shift+ArrowLeft'`
+  for a shifted binding. Editing and keyboard-focused buttons keep their keys.
+- `pad` maps standard button names to the same actions. The D-pad and left
+  stick hold each direction independently. A short tap between polls can be lost.
+- `repeat` lists actions that accept keyboard and pad repeats. The OS repeats
+  keys. Only the last repeatable pad control repeats, at most once per poll.
+- `gestures` describes the surface marked with `{@attach input.area}`.
+  Attach it only during play for phase-specific gestures. A `swipe` maps
+  directions to actions and can turn mid-stroke. Use `once` for a single
+  guess or `belowHeader` to cover the whole play page. A two-way `drag`
+  steers horizontally, a four-way one follows the isometric diagonals.
+  Add `rightHalf` for a held button on that side. A `press` picker maps
+  normalised coordinates to a held action. `tap`, `longPress` and
+  `secondary` deliver the contact point in viewport CSS pixels.
+- Use `{@attach input.touch(action)}` for held buttons. With `{ follow:true }`
+  a finger slides between participating buttons and keeps its action across
+  gaps. A picker receives x and y from -1 to 1 and the current action,
+  initially undefined. With follow it runs again on each move.
+- Override individual defaults from `input/settings.ts` in `settings`.
+  Dice opts into `keyboard.rangeArrows` so its Shift shortcuts work even
+  with focus on the slider. Pad press/release thresholds are 0.5/0.35 and delay/interval are 400/100 ms.
+  Pointer swipe distance is 24 CSS px, radius 9 px and long press 380 ms.
 
-Attach `{@attach input.touch(action)}` to a control. Add `{ follow: true }` to
-slide between buttons that opt in. Gaps keep the last action. A picker
-receives coordinates from -1 to 1 and the pointer's current action, initially
-`undefined`. With `follow` it runs again on each move.
+Use `change(action, down, point?)` for immediate commands. For continuous
+movement read `sample()` at the next tick that can accept a move. Its JSON
+arrays contain held actions in press order and distinct actions pressed since
+the last sample, including taps. Repeats only call change. Call `reset()`
+to drop pending actions and holds. A held pad control must be released before
+it can fire again. Open dialogs own keyboard focus and close on east or start.
 
-Use `reset()` to discard held and pending input on a phase change. Release
-held pad controls before pressing them again. Call `dispose()` on unmount.
-The runtime has no imports outside this folder.
+Sources share a state sink and an abort signal. Set an action under a unique
+source id and omit the action to release it. The last release ends the hold.
+Register devices in `input/devices.ts` within `src/input`, which has no runtime imports outside
+that directory.
 
 Pass an optional `tape` array to `createRunner` to append each simulation input,
 including manual commands. Platformer and heist expose it as `window.__lab.tape`
