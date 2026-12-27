@@ -44,6 +44,11 @@ export const games: readonly Game[] = [
     summary: { zh: '把木箱推到綠色標記上。', en: 'Push every crate onto a green target.' },
   },
   {
+    id: 'snake',
+    title: { zh: '貪食蛇', en: 'Snake' },
+    summary: { zh: '吃果子，穿過太空傳送門。', en: 'Collect fruit and slip through portals in space.' },
+  },
+  {
     id: 'mines',
     title: { zh: '踩地雷', en: 'No-guess mines' },
     summary: { zh: '每一盤都能靠推理解完，不用猜。', en: 'Every board can be solved by reasoning alone.' },
