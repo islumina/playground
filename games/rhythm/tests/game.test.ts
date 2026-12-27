@@ -76,6 +76,19 @@ test('rendered PCM has exact length, progress and audible bars', async () => {
   expect(bytes.length).toBe(bytes.readUInt32LE(4) + 8)
   expect(progress.length).toBeGreaterThan(20)
   for (let i = 44; i < bytes.length; i += 176400) expect(bytes.subarray(i, i + 176400).some(v => v)).toBe(true)
+
+  // Second differences weight power by (2 sin(pi f / rate))^4.
+  // Above 5 kHz the weight is at least its value at 5 kHz.
+  let energy = 0, roughness = 0, previous = 0, older = 0
+  for (let i = 44; i < bytes.length; i += 2) {
+    const sample = bytes.readInt16LE(i)
+    energy += sample ** 2
+    roughness += (sample - 2 * previous + older) ** 2
+    older = previous
+    previous = sample
+  }
+  const weight = (2 * Math.sin(Math.PI * 5000 / 44100)) ** 4
+  expect(roughness / (energy * weight)).toBeLessThan(.01)
 })
 
 test('a missed hold cannot be rescued by pressing just before release', () => {

@@ -47,7 +47,7 @@ export async function renderSong(progress: (n: number) => void, signal: AbortSig
 export function music(progress: (n: number) => void) {
   const bank = createSound({ storageKey: 'rhythm.muted', clips: {
     menu: [293.66, 440, 523.25, 659.25, 587.33, 392, 349.23, 440].map((frequency, i) => ({
-      frequency, start: i * .25, duration: .25, gain: .16, release: .21, harmonics: [1, .3],
+      frequency, start: i * .25, duration: .25, gain: .16, attack: .025, release: .21, harmonics: [1, .14],
     })),
   } })
   const { audio } = bank

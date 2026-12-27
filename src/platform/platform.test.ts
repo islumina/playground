@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vitest'
 import { Howler } from 'howler'
 import { Application, Container } from 'pixi.js'
+import { createRng } from '../core/rng'
 import { createStage, createSound, createSparks, synthWav } from '#platform'
 
 const note = { frequency: 220, duration: .04, start: .01, noise: .3, harmonics: [1, .2], glide: 440 }
@@ -17,6 +18,21 @@ test('seeded PCM with a silent lead-in and real samples', () => {
   expect(wav.slice(44, 44 + 882).every(n => !n)).toBe(true)
   expect(wav.slice(926).some(Boolean)).toBe(true)
   expect(wav).not.toEqual(synthWav([{ ...note, noise: 0 }]))
+})
+
+test('unfiltered noise preserves legacy PCM and RNG draws for silent notes', () => {
+  const duration = .01
+  const wav = synthWav([
+    { frequency: 0, duration, gain: 0 },
+    { frequency: 220, duration, gain: .3, noise: .5, attack: 0, release: 0 },
+  ])
+  const view = new DataView(wav.buffer)
+  const rng = createRng(314)
+  for (let i = 0; i < 441; i++) rng.next()
+  for (let i = 0; i < 441; i++) {
+    const wave = .5 * (rng.next() * 2 - 1) + Math.sin(2 * Math.PI * (i / 44100) * 220)
+    expect(view.getInt16(44 + 2 * i, true)).toBe(Math.round(Math.fround(.3 * wave) * 32767) || 0)
+  }
 })
 
 test('rejects invalid notes and reports clip failures by name', async () => {

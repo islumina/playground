@@ -39,8 +39,8 @@ export function arrange(bar: number, half: number): Note[] {
   for (let i = half * 4; i < half * 4 + 4; i++) {
     const start = (i % 4) * beat / 2000
     if (i % 4 === 0 || i === 5) notes.push({ start, frequency: 146, glide: 30, duration: .16, gain: .35, release: .14 })
-    if (i % 4 === 2) notes.push({ start, frequency: 190, noise: 1, harmonics: [.35], duration: .13, gain: .2, release: .12 })
-    notes.push({ start, frequency: 0, noise: 1, duration: .06, release: .058, gain: i % 2 ? .09 : .04 })
+    if (i % 4 === 2) notes.push({ start, frequency: 190, noise: 1, noiseCutoff: 1600, harmonics: [.14], duration: .13, gain: .5, release: .12 })
+    notes.push({ start, frequency: 0, noise: 1, noiseCutoff: 2000, duration: .06, release: .058, gain: i % 2 ? .22 : .1 })
     if (bar && i % 2 === 0) notes.push({
       start, frequency: hz(root + (i === 6 ? 7 : 0)), duration: .41, gain: .21, harmonics: [1, .35], release: .2,
     })
@@ -49,7 +49,7 @@ export function arrange(bar: number, half: number): Note[] {
     const ms = n.songMs - (bar + half / 2) * barMs
     if (ms >= 0 && ms < barMs / 2) notes.push({
       start: ms / 1000, frequency: hz(n.pitch), duration: n.hold / 1000 || .19,
-      gain: n.extra ? .105 : .19, harmonics: [1, .23, .12], release: .12,
+      gain: n.extra ? .105 : .19, harmonics: [1, .16, .07], attack: .015, release: .12,
     })
   }
   // Keep even the rests sample-aligned when joining bars.
