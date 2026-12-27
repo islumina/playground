@@ -9,6 +9,7 @@ export interface Note {
   gain?: number
   harmonics?: readonly number[]
   noise?: number
+  noiseCutoff?: number
   attack?: number
   release?: number
 }
